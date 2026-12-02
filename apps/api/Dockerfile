@@ -16,15 +16,22 @@ RUN mkdir -p apps/api/src \
     && echo 'fn main() {}' > apps/api/src/main.rs \
     && echo '' > apps/api/src/lib.rs \
     && cargo build --release --locked --manifest-path apps/api/Cargo.toml \
-    && rm -rf apps/api/src apps/api/target/release/deps/sulong_api* apps/api/target/release/deps/libsulong_api* \
-              apps/api/target/release/sulong-api*
+    && rm -rf apps/api/src \
+              apps/api/target/release/sulong-api* \
+              apps/api/target/release/deps/sulong_api* apps/api/target/release/deps/libsulong_api* \
+              apps/api/target/release/.fingerprint/sulong-api-*
 
 # 2) The real sources plus the SQL the binary embeds.
 COPY database/migrations database/migrations
 COPY database/seeds database/seeds
 COPY apps/api/src apps/api/src
-RUN cargo build --release --locked --manifest-path apps/api/Cargo.toml --bin sulong-api \
-    && strip apps/api/target/release/sulong-api
+# Touch the sources: a git checkout's file times can be OLDER than the placeholder build above,
+# and Cargo would then ship the empty placeholder binary (starts, prints nothing, exits 0).
+# The --help check fails the build if the binary is not the real API.
+RUN find apps/api/src database -type f -exec touch {} + \
+    && cargo build --release --locked --manifest-path apps/api/Cargo.toml --bin sulong-api \
+    && strip apps/api/target/release/sulong-api \
+    && apps/api/target/release/sulong-api --help | grep -q create-admin
 
 # ---------- runtime ----------
 FROM debian:bookworm-slim AS runtime
