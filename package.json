@@ -1,0 +1,14 @@
+{
+  "name": "sulong",
+  "private": true,
+  "packageManager": "pnpm@10.34.6",
+  "scripts": {
+    "dev:web": "pnpm --filter @sulong/web dev",
+    "dev:api": "cargo run --manifest-path apps/api/Cargo.toml",
+    "build:web": "pnpm --filter @sulong/web build",
+    "gen:contracts": "pnpm --filter @sulong/contracts gen",
+    "test:web": "pnpm --filter @sulong/web test",
+    "test:api": "cargo test --manifest-path apps/api/Cargo.toml",
+    "test:e2e": "pnpm --dir tests/e2e --ignore-workspace test"
+  }
+}

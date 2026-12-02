@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sulong · Low-fi wireframes</title>
+<style>
+:root{--ink:#1a1a1a;--ink-2:#4d4d4d;--line:#d0d0d0;--bg:#fff;--page:#ececec;--note:#b0136f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--page);line-height:1.45}
+*{box-sizing:border-box}
+body{margin:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+header{background:var(--bg);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;position:sticky;top:0;z-index:2}
+header h1{font-size:1.25rem;margin:0}
+header .sub{font-size:13px;color:var(--ink-2)}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-left:auto}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--bg);padding:0 12px;min-height:36px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:600}
+.screens button{font-weight:600}
+label.tg{display:flex;gap:6px;align-items:center;font-size:13px;min-height:36px;cursor:pointer}
+.wrap{padding:24px;display:flex;flex-direction:column;gap:32px}
+.row{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+figure{margin:0}
+figcaption{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+figcaption span{font-weight:400;color:var(--ink-2)}
+.frame{background:var(--bg);border:1px solid #bdbdbd;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.frame iframe{border:0;display:block;transform-origin:0 0}
+.legend{flex:1;min-width:300px;max-width:560px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.legend h2{font-size:1rem;margin:0 0 4px}
+.legend .state-note{font-size:14px;color:var(--ink-2);margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.legend ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
+.legend li{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:14px}
+.legend li b{display:block}
+.legend li span{color:var(--ink-2)}
+.n{width:22px;height:22px;border-radius:50%;background:var(--note);color:#fff;font-size:12px;font-weight:700;font-style:normal;display:grid;place-items:center}
+.stamp{font-size:12px;font-weight:600;border:1px dashed var(--ink-2);border-radius:6px;padding:2px 8px;color:var(--ink-2);vertical-align:3px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span id="title"></span> <span class="stamp">Low-fi · Sample data</span></h1>
+    <div class="sub" id="status"></div>
+  </div>
+  <div class="ctrls">
+    <div class="seg screens" role="group" aria-label="Screen" id="screens"></div>
+    <div class="seg" role="group" aria-label="State" id="states"></div>
+    <label class="tg"><input type="checkbox" id="notes" checked> Annotations</label>
+    <label class="tg"><input type="checkbox" id="tablet"> Tablet</label>
+  </div>
+</header>
+<div class="wrap">
+  <div class="row">
+    <figure><figcaption>Mobile <span>390 × 844 · scroll inside the frame</span></figcaption><div class="frame" id="f-m"></div></figure>
+    <figure id="tab-fig" hidden><figcaption>Tablet <span>768 × 1024 · icon rail</span></figcaption><div class="frame" id="f-t"></div></figure>
+    <aside class="legend" aria-labelledby="lg-h">
+      <h2 id="lg-h">Design decisions</h2>
+      <p class="state-note" id="state-note"></p>
+      <ol id="notes-list"></ol>
+    </aside>
+  </div>
+  <figure><figcaption>Desktop <span>1440 × 900 · scaled to fit</span></figcaption><div class="frame" id="f-d"></div></figure>
+</div>
+<script>
+const SCREENS = {
+  b01: {
+    file:'b01-overview.html', title:'B01 Overview', status:'Approved 2026-11-29',
+    states:[
+      ['returning','Returning','A returning learner on a typical evening: a recommended Challenge, one of three goals done and an estimated range below the passing mark.'],
+      ['first','First visit','Right after Learner Setup. The only progress shown is real (setup complete). Readiness, Review and Recent Exams explain how to unlock them.'],
+      ['progress','Exam in progress','The learner closed the app mid-Mock Board Exam. Resume Exam replaces the recommendation, and the time left comes from the server.'],
+      ['expired','Expired','The deadline passed while the learner was away. The server auto-submitted the exam, and the card leads to the results.'],
+      ['loading','Loading','Skeletons match the final layout so nothing shifts. The greeting renders at once from the session.'],
+      ['offline','Offline','Cached data is shown with its time. Challenges are disabled with the reason, and Practice Offline becomes the available action.'],
+      ['error','Error','Errors stay inside the failed section. Readiness failed to load while the rest of the page stays usable.'],
+      ['done','Goals done','All daily goals are complete. The page shows quiet confirmation and the XP earned, with no confetti or pressure to keep going.']
+    ],
+    notes:[
+      ['Contextual greeting and one message','The greeting changes with the time of day, a first visit or a return after time away. The approved Overview message never rotates.'],
+      ['Your Progress strip (XP, level, rank, streak)','Kept deliberately compact and visually lighter than Exam Readiness, so XP never reads as readiness. The whole strip opens Rewards. Rest days keep the streak alive.'],
+      ['Next step: the only primary button','A live attempt always wins and shows Resume Exam with the server\'s time left. Otherwise it shows one recommended exam with its reason. Start Exam opens Exam Overview (B04).'],
+      ['Daily Goals: three at most','Each row is a link to the activity that advances it. The counts give a visible distance to finish (goal-gradient). The XP amount is set by admins.'],
+      ['Exam Readiness: a range, never a promise','An estimated range on a 0–100 track with the 75% passing mark drawn on it. The PRC rule also needs no part below 50%, which is shown in Analytics.'],
+      ['Recommended Review: two topics','The weakest topics, with the reason they were picked. Secondary buttons keep the next-step card the clear primary action.'],
+      ['Recent Exams: three rows','Status is shown as text ("Passed", "Needs Improvement"), never by color alone. Each row opens Exam Results.'],
+      ['Five destinations','Bottom navigation below 768 px, an icon rail up to 1199 px and a sidebar beyond that. All three are driven by one config.'],
+      ['Notifications','A bell with an unread dot. No pop-ups or interruptions.'],
+      ['Independence statement','Says clearly that Sulong is not an official PRC application.']
+    ]
+  },
+  b02: {
+    file:'b02-exam-selection.html', title:'B02 Exam Selection', status:'Awaiting approval',
+    states:[
+      ['returning','Default','A returning learner sees four modes. Challenge is recommended, using the same recommendation as Home. 2 of 3 Mock Board attempts are left this month.'],
+      ['first','First visit','Review is locked until the first exam, and the reason is shown. Every other mode is open.'],
+      ['progress','Exam in progress','A timed attempt is live. Resume Exam sits on top, and Challenge and Mock Board are blocked until it finishes. Practice and Review stay open.'],
+      ['used','No attempts left','The monthly Mock Board limit (set by admins) has been reached. The row shows the next available date.'],
+      ['offline','Offline','Challenge and Mock Board need the server, so they are disabled with the reason. Practice and downloaded Review still work, and the Offline Library is the way in.'],
+      ['loading','Loading','Skeleton rows match the mode list geometry.'],
+      ['error','Error','The list failed to load. The page names the problem and offers Try Again.']
+    ],
+    notes:[
+      ['Heading, message and track','The approved message "Preparation builds confidence." plus the learner\'s track. Change opens Settings, so learners always know which exam they are preparing for.'],
+      ['Resume comes first','A live attempt is always the first thing on Exams as well as Home. It is never hidden behind a mode.'],
+      ['Four modes, compared by their rules','On mobile, each row shows what changes between modes: timing, feedback and XP. On desktop, the same facts become a comparison table, the familiar plan-comparison pattern. Blocked modes stay visible with the reason instead of disappearing.'],
+      ['Offline Library','The way into downloaded practice sets. It becomes the main path when the learner is offline.'],
+      ['Exams is the current tab','The bottom navigation marks Exams as current, the same as the side navigation on desktop.']
+    ]
+  }
+};
+const P = new URLSearchParams(location.search);
+let screen = SCREENS[P.get('screen')] ? P.get('screen') : 'b02';
+let state = SCREENS[screen].states[0][0];
+const DIMS = {m:[390,844], t:[768,1024], d:[1440,900]};
+const $ = id => document.getElementById(id);
+
+$('screens').innerHTML = Object.entries(SCREENS).map(([k,s])=>`<button type="button" data-k="${k}">${s.title.split(' ')[0]}</button>`).join('');
+$('screens').addEventListener('click', e=>{const b=e.target.closest('button'); if(!b) return; screen=b.dataset.k; state=SCREENS[screen].states[0][0]; history.replaceState(null,'','?screen='+screen); render();});
+$('states').addEventListener('click', e=>{const b=e.target.closest('button'); if(!b) return; state=b.dataset.k; render();});
+$('notes').addEventListener('change', render);
+$('tablet').addEventListener('change', e=>{$('tab-fig').hidden=!e.target.checked; render();});
+addEventListener('resize', fitDesktop);
+
+const src = () => `${SCREENS[screen].file}?state=${state}&notes=${$('notes').checked?1:0}`;
+function mount(id, key, scale){
+  const [w,h] = DIMS[key], box = $(id);
+  let f = box.querySelector('iframe');
+  if(!f){ f = document.createElement('iframe'); box.appendChild(f); }
+  f.title = `${SCREENS[screen].title} wireframe, ${key==='m'?'mobile':key==='t'?'tablet':'desktop'}`;
+  f.width = w; f.height = h; f.style.transform = `scale(${scale})`;
+  box.style.width = w*scale+'px'; box.style.height = h*scale+'px';
+  if (f.dataset.src !== src()) { f.dataset.src = src(); f.src = src(); }
+}
+function fitDesktop(){ mount('f-d','d', Math.min(1, ($('f-d').parentElement.parentElement.clientWidth - 2)/1440)); }
+function render(){
+  const S = SCREENS[screen];
+  document.title = `Sulong · ${S.title} · Low-fi wireframe`;
+  $('title').textContent = S.title;
+  $('status').textContent = `Sulong Learner Portal · Phase 2 wireframe · ${S.status}`;
+  $('screens').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.k===screen));
+  $('states').innerHTML = S.states.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${k===state}">${l}</button>`).join('');
+  $('state-note').textContent = S.states.find(s=>s[0]===state)[2];
+  $('notes-list').innerHTML = S.notes.map(([b,t],i)=>`<li><i class="n">${i+1}</i><div><b>${b}</b><span>${t}</span></div></li>`).join('');
+  mount('f-m','m',1);
+  if(!$('tab-fig').hidden) mount('f-t','t',.75);
+  fitDesktop();
+}
+render();
+</script>
+</body>
+</html>

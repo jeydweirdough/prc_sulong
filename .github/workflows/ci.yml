@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sulong
+          POSTGRES_PASSWORD: sulong
+          POSTGRES_DB: sulong_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sulong" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://sulong:sulong@localhost:5432/sulong_test
+      TEST_DATABASE_URL: postgresql://sulong:sulong@localhost:5432/sulong_test
+      COOKIE_SECURE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/api
+      - run: cargo fmt --manifest-path apps/api/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path apps/api/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path apps/api/Cargo.toml
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sulong/web lint
+      - run: pnpm --filter @sulong/web typecheck
+      - run: pnpm --filter @sulong/web test
+      - run: pnpm --filter @sulong/web build

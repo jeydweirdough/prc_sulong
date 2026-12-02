@@ -1,0 +1,24 @@
+# Keep Docker build contexts small and free of secrets. Both Dockerfiles build from the repo root.
+.git
+.github
+.claude
+.impeccable
+.devdata
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.next
+**/target
+**/coverage
+**/*.log
+**/tsconfig.tsbuildinfo
+tests
+docs
+playwright-report
+test-results
+scripts

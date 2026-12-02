@@ -1,0 +1,100 @@
+# Sulong: Coolify-ready stack (Postgres + Rust API + Next.js web).
+#
+# Coolify: New Resource -> Docker Compose (from this repo), compose file "docker-compose.yml".
+# Coolify fills the SERVICE_* variables itself:
+#   SERVICE_FQDN_WEB_3000          the public domain, routed to the web container on :3000
+#   SERVICE_URL_WEB                that domain as a full https:// URL (used for email links)
+#   SERVICE_USER_POSTGRES          generated database user
+#   SERVICE_PASSWORD_POSTGRES      generated database password
+#   SERVICE_PASSWORD_ADMIN         generated first-admin password (read it in Coolify > Environment)
+# Set yourself in Coolify > Environment Variables (full list: .env.production.example):
+#   BOOTSTRAP_ADMIN_EMAIL          email for the first admin (created once, only when no admin exists)
+#   SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM   email delivery (strongly recommended)
+#   APP_ENV                        production (default) | staging (demo; allows SEED_SAMPLE_DATA=true)
+#
+# Only "web" is public. The API and Postgres stay on the internal network; the browser calls
+# same-origin /api/* and Next.js forwards it to http://api:8080.
+# Migrations run automatically every time the API starts.
+#
+# Plain docker locally:  docker compose up --build   (then set the variables above in a .env file)
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES:-sulong}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:?set SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: ${POSTGRES_DB:-sulong}
+    volumes:
+      - sulong-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql://${SERVICE_USER_POSTGRES:-sulong}:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/${POSTGRES_DB:-sulong}
+      API_BIND: 0.0.0.0:8080
+      APP_ORIGIN: ${SERVICE_URL_WEB:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: "true"
+      RUST_LOG: ${RUST_LOG:-sulong_api=info,tower_http=info}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${SERVICE_PASSWORD_ADMIN:-}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+      APP_TZ_OFFSET_MINUTES: ${APP_TZ_OFFSET_MINUTES:-480}
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-10}
+      # Email (verify-email, password reset). Without SMTP_HOST links only go to the log.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Baked into the build: Next.js forwards /api/* here (the API's name on the internal network).
+        API_ORIGIN: http://api:8080
+        NEXT_PUBLIC_BUILD_ID: ${SOURCE_COMMIT:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      - SERVICE_FQDN_WEB_3000
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  sulong-pgdata:

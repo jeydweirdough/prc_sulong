@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B01 Overview · Sulong (low-fi wireframe)</title>
+<style>
+/* LOW-FIDELITY WIREFRAME. Grayscale and system type by design; no visual direction is implied. */
+:root{
+  --ink:#1a1a1a; --ink-2:#4d4d4d; --ink-3:#6b6b6b;
+  --line:#d0d0d0; --line-2:#e4e4e4; --fill:#f3f3f3; --fill-2:#e8e8e8;
+  --bg:#ffffff; --page:#fafafa; --note:#b0136f;
+  --r:10px; --gap:16px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color:var(--ink); background:var(--page);
+  font-size:16px; line-height:1.45;
+}
+*{box-sizing:border-box}
+body{margin:0}
+::selection{background:#d9d9d9;color:var(--ink)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i-sm{width:16px;height:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tnum{font-variant-numeric:tabular-nums}
+.an{position:relative}
+
+/* ---------- shell ---------- */
+.app{min-height:100vh;display:flex}
+.sidebar{display:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding-bottom:76px}
+.topbar{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;background:var(--bg);border-bottom:1px solid var(--line-2)}
+.wordmark{font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.logo-ph{width:24px;height:24px;border:1.5px solid var(--ink);border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:700}
+.topbar .spacer{flex:1}
+.icon-btn{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;border-radius:10px;position:relative;cursor:pointer;color:var(--ink)}
+.icon-btn:hover{background:var(--fill)}
+.dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--ink);border:2px solid var(--bg)}
+.conn{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--fill-2);border-bottom:1px solid var(--line);font-size:14px}
+.conn strong{font-weight:600}
+.content{width:100%;max-width:640px;margin:0 auto;padding:20px 16px 24px;display:flex;flex-direction:column;gap:var(--gap)}
+.col{display:contents}
+
+/* ---------- greeting + progress strip ---------- */
+.greet h1{font-size:1.5rem;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}
+.greet p{margin:0;color:var(--ink-2)}
+.pstrip{display:block;text-decoration:none;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.pstrip:hover{border-color:var(--ink-3)}
+.pstrip-row{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
+.pstrip-row .grow{flex:1}
+.lvl{font-weight:600}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border:1px solid var(--ink-3);border-radius:999px;white-space:nowrap}
+.tag.solid{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bar{height:8px;background:var(--fill-2);border-radius:999px;overflow:hidden;margin:8px 0 10px}
+.bar>span{display:block;height:100%;background:var(--ink);border-radius:999px}
+.week{display:flex;gap:6px;margin-left:auto}
+.day{width:22px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--ink-3)}
+.day i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink-3);display:block}
+.day.on i{background:var(--ink);border-color:var(--ink)}
+.day.today i{outline:2px solid var(--ink);outline-offset:2px}
+.day.today{color:var(--ink);font-weight:700}
+
+/* ---------- sections ---------- */
+.sec{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.sec-h{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.sec-h h2{font-size:1.0625rem;margin:0;letter-spacing:-.005em}
+.sec-h .meta{font-size:14px;color:var(--ink-2)}
+.sec-h .more{margin-left:auto;font-size:14px;font-weight:600;text-underline-offset:3px;padding:10px 0;margin-block:-10px;white-space:nowrap}
+.muted{color:var(--ink-2)}
+.small{font-size:14px}
+
+/* next step (primary) */
+.next{border:2px solid var(--ink);padding:18px}
+.next h2{font-size:1.25rem;line-height:1.25;margin:8px 0 6px;letter-spacing:-.01em}
+.next .facts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--ink-2);margin:0 0 6px;padding:0;list-style:none}
+.next .facts li{display:flex;align-items:center;gap:6px}
+.next .why{margin:0 0 16px;font-size:14px;color:var(--ink-2)}
+.actions{display:flex;flex-direction:column;gap:8px}
+.btn{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;border:1.5px solid var(--ink)}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-primary:hover{background:#333}
+.btn-secondary{background:var(--bg);color:var(--ink)}
+.btn-secondary:hover{background:var(--fill)}
+.btn-sm{min-height:44px;padding:0 14px;font-size:14px}
+.btn[disabled],.btn[aria-disabled="true"]{background:var(--fill);color:var(--ink-3);border-color:var(--line);cursor:not-allowed}
+.helper{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);margin-top:-2px}
+.link-btn{align-self:center;font-size:14px;font-weight:600;text-underline-offset:3px;padding:12px}
+.timer{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px}
+.timer b{font-size:1.75rem;letter-spacing:-.02em}
+
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list>li+li{border-top:1px solid var(--line-2)}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 0;text-decoration:none}
+a.row:hover .row-t{text-decoration:underline;text-underline-offset:3px}
+.row-main{flex:1;min-width:0}
+.row-t{font-weight:600;font-size:15px}
+.row-s{font-size:13px;color:var(--ink-2)}
+.row .bar{margin:6px 0 0;height:6px}
+.chk{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink-3);display:grid;place-items:center;flex:none}
+.chk.done{background:var(--ink);border-color:var(--ink);color:#fff}
+.chk.done .i{width:14px;height:14px;stroke-width:3}
+.xp{font-size:13px;font-weight:600;white-space:nowrap}
+.done-t{text-decoration:line-through;text-decoration-thickness:1px;color:var(--ink-2)}
+.score{font-weight:700;font-size:15px;white-space:nowrap}
+.chev{color:var(--ink-3)}
+
+/* readiness */
+.est{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.est b{font-size:1.75rem;letter-spacing:-.02em;line-height:1}
+.track-wrap{padding:22px 0 26px;position:relative}
+.track{position:relative;height:12px;border:1px solid var(--ink-3);border-radius:999px;background:var(--bg)}
+.band{position:absolute;top:-1px;bottom:-1px;background:repeating-linear-gradient(135deg,var(--ink) 0 2px,transparent 2px 5px);border:1.5px solid var(--ink);border-radius:999px}
+.pass{position:absolute;top:-12px;bottom:-12px;width:0;border-left:2px dashed var(--ink)}
+.pass span{position:absolute;bottom:-20px;left:0;transform:translateX(-50%);font-size:12px;font-weight:600;white-space:nowrap}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);margin-top:4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line-2);padding-top:12px}
+.stat .k{font-size:13px;color:var(--ink-2)}
+.stat .v{font-size:1.125rem;font-weight:700}
+.stat .d{font-size:13px;color:var(--ink-2)}
+details{margin-top:12px;border-top:1px solid var(--line-2);padding-top:4px}
+summary{cursor:pointer;font-size:14px;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .i{transition:transform .2s}
+details[open] summary .i{transform:rotate(90deg)}
+details p{margin:0 0 8px;font-size:14px;color:var(--ink-2);max-width:60ch}
+
+/* states */
+.empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 0 4px}
+.empty p{margin:0;color:var(--ink-2);font-size:14px}
+.err{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+.err p{margin:0 0 8px;font-size:14px}
+.sk{background:var(--fill-2);border-radius:6px;display:block}
+@media (prefers-reduced-motion:no-preference){.sk{animation:pulse 1.4s ease-in-out infinite}}
+@keyframes pulse{50%{opacity:.55}}
+.foot{font-size:12px;color:var(--ink-3);text-align:center;text-wrap:balance;padding:8px 0 0;margin:0}
+
+/* bottom nav */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:5;height:68px;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line)}
+.bnav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;text-decoration:none;color:var(--ink-3);position:relative}
+.bnav a[aria-current="page"]{color:var(--ink);font-weight:700}
+.bnav a[aria-current="page"]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;background:var(--ink);border-radius:0 0 3px 3px}
+
+/* annotations (wireframe only) */
+.note{display:none}
+.notes .note{display:grid;place-items:center;position:absolute;top:-10px;left:-10px;z-index:4;width:22px;height:22px;border-radius:50%;background:var(--note);color:#fff;font-size:12px;font-weight:700;box-shadow:0 0 0 2px #fff}
+
+/* ---------- tablet: icon rail ---------- */
+@media (min-width:768px){
+  .bnav{display:none}
+  .main{padding-bottom:0}
+  .sidebar{display:flex;flex-direction:column;align-items:center;gap:4px;width:80px;flex:none;position:sticky;top:0;height:100vh;background:var(--bg);border-right:1px solid var(--line);padding:12px 0}
+  .sidebar .wordmark span:not(.logo-ph){display:none}
+  .sidebar .wordmark{height:44px;margin-bottom:12px}
+  .snav{display:flex;flex-direction:column;gap:4px;width:100%;padding:0 8px}
+  .snav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11px;text-decoration:none;color:var(--ink-3);border-radius:10px;min-height:56px;justify-content:center}
+  .snav a:hover{background:var(--fill)}
+  .snav a[aria-current="page"]{background:var(--fill-2);color:var(--ink);font-weight:700}
+  .topbar .wordmark{display:none}
+  .topbar{padding-left:24px}
+  .content{max-width:720px;padding:28px 24px 32px}
+  .actions{flex-direction:row;align-items:center}
+  .actions .btn{min-width:180px}
+  .helper{margin-top:0}
+}
+/* ---------- desktop: sidebar + two columns ---------- */
+@media (min-width:1200px){
+  .sidebar{width:240px;align-items:stretch;padding:16px 12px}
+  .sidebar .wordmark{padding:0 12px;justify-content:flex-start}
+  .sidebar .wordmark span:not(.logo-ph){display:inline}
+  .snav{padding:0}
+  .snav a{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;min-height:44px;font-size:15px}
+  .topbar{height:64px;padding:0 24px 0 32px}
+  .topbar .page-t{font-weight:600}
+  .content{max-width:1160px;padding:32px 32px 40px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px 24px;align-items:start}
+  .greet-wrap{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:center}
+  .greet h1{font-size:1.75rem}
+  .col{display:flex;flex-direction:column;gap:20px}
+  .foot{grid-column:1 / -1;text-align:left}
+  .actions .btn{min-width:200px}
+}
+@media (min-width:768px) and (max-width:1199px){ .topbar .page-t{font-weight:600} }
+@media (max-width:767px){ .topbar .page-t{display:none} .greet-wrap{display:contents} }
+@media (min-width:768px) and (max-width:1199px){ .greet-wrap{display:contents} }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const STATE = Q.get('state') || 'returning';
+const NOTES = Q.get('notes') === '1';
+
+const P = {
+  house:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  exams:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  progress:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+  rewards:'<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+  user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  wifiOff:'<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+  flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  list:'<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  retry:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  save:'<path d="M20 6 9 17l-5-5"/>'
+};
+const ic = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const note = n => `<span class="note" aria-hidden="true">${n}</span>`;
+
+/* ---------- sample data (illustrative only) ---------- */
+const first = STATE === 'first';
+const offline = STATE === 'offline';
+const loading = STATE === 'loading';
+
+const greeting = first ? 'Welcome, Andrea' : 'Good evening, Andrea';
+
+const NAV = [['Home','house'],['Exams','exams'],['Progress','progress'],['Rewards','rewards'],['Profile','user']];
+const navLinks = cls => NAV.map(([t,i],k)=>`<a href="#" ${k===0?'aria-current="page"':''}>${ic(i)}<span>${t}</span></a>`).join('');
+
+function progressStrip(){
+  if (loading) return `<div class="pstrip an" aria-busy="true">${note(2)}<span class="sk" style="height:14px;width:60%"></span><span class="sk" style="height:8px;margin:12px 0"></span><span class="sk" style="height:14px;width:40%"></span></div>`;
+  const d = first
+    ? {lvl:'Level 1', rank:'Recruit', pct:0, to:'100 XP to Level 2', streak:'Start a streak', week:[0,0,0,0,0,0,0], today:6}
+    : {lvl:'Level 7', rank:'Silver', pct:62, to:'150 XP to Level 8', streak:'5-day streak', week:[1,1,0,1,1,1,1], today:6};
+  const days = ['M','T','W','T','F','S','S'];
+  return `<a href="#rewards" class="pstrip an" aria-label="Your Progress: ${d.lvl}, ${d.rank} rank, ${d.to}. ${d.streak}. Opens Rewards.">${note(2)}
+    <div class="pstrip-row"><span class="lvl">${d.lvl}</span><span class="tag">${d.rank}</span><span class="grow"></span><span class="muted tnum">${d.to}</span>${ic('chev','i-sm chev')}</div>
+    <div class="bar" role="presentation"><span style="width:${d.pct}%"></span></div>
+    <div class="pstrip-row">${ic('flame','i-sm')}<span>${d.streak}</span>
+      <span class="week" aria-hidden="true">${days.map((x,k)=>`<span class="day ${d.week[k]?'on':''} ${k===d.today?'today':''}"><i></i>${x}</span>`).join('')}</span>
+    </div></a>`;
+}
+
+function nextStep(){
+  if (loading) return `<section class="sec next an" aria-busy="true" aria-label="Next exam">${note(3)}<span class="sk" style="height:22px;width:70%;margin:6px 0 10px"></span><span class="sk" style="height:14px;width:50%;margin-bottom:20px"></span><span class="sk" style="height:48px"></span></section>`;
+  if (STATE==='progress') return `<section class="sec next an" aria-labelledby="ns-t">${note(3)}
+    <span class="tag solid">${ic('clock','i-sm')} Exam in progress</span>
+    <h2 id="ns-t">Mock Board Exam · General Education</h2>
+    <div class="timer"><b class="tnum">1:12:40</b><span class="muted small">time left</span></div>
+    <div class="small muted tnum">64 of 150 answered</div>
+    <div class="bar" role="progressbar" aria-valuenow="64" aria-valuemax="150" aria-label="64 of 150 answered"><span style="width:43%"></span></div>
+    <p class="why">${ic('save','i-sm')} Your answers are saved. The timer keeps running while you're away.</p>
+    <div class="actions"><a class="btn btn-primary" href="#">Resume Exam</a></div>
+  </section>`;
+  if (STATE==='expired') return `<section class="sec next an" aria-labelledby="ns-t">${note(3)}
+    <span class="tag solid">${ic('clock','i-sm')} Time's Up</span>
+    <h2 id="ns-t">Mock Board Exam · General Education</h2>
+    <p class="why">Your exam was submitted when time ran out. 142 of 150 answered.</p>
+    <div class="actions"><a class="btn btn-primary" href="#">View Results</a></div>
+  </section>`;
+  const d = first
+    ? {t:'General Education Practice', facts:[['list','20 questions'],['clock','Untimed']], mode:'Practice', why:'A gentle start. See the answer after each question.'}
+    : {t:'Professional Education Challenge', facts:[['list','50 items'],['clock','60 minutes']], mode:'Challenge', why:'Builds on your Nov 26 Challenge.'};
+  const acts = offline
+    ? `<p class="helper" id="ns-off" style="margin:0 0 12px">${ic('wifiOff','i-sm')} Challenges need a connection.</p>
+       <div class="actions"><a class="btn btn-primary" href="#">${ic('download','i-sm')} Practice Offline</a><button class="btn btn-secondary" aria-disabled="true" aria-describedby="ns-off">Start Exam</button></div>`
+    : `<div class="actions"><a class="btn btn-primary" href="#">Start Exam</a><a class="link-btn" href="#">Choose Another</a></div>`;
+  return `<section class="sec next an" aria-labelledby="ns-t">${note(3)}
+    <span class="tag">${d.mode}</span>
+    <h2 id="ns-t">${d.t}</h2>
+    <ul class="facts">${d.facts.map(([i,t])=>`<li>${ic(i,'i-sm')}${t}</li>`).join('')}</ul>
+    <p class="why">${d.why}</p>${acts}</section>`;
+}
+
+function goals(){
+  const head = (meta) => `<div class="sec-h"><h2 id="g-t">Daily Goals</h2><span class="meta tnum">${meta}</span><a class="more" href="#">Weekly Goals</a></div>`;
+  if (loading) return `<section class="sec an" aria-busy="true" aria-labelledby="g-t">${note(4)}${head('')}${[1,2,3].map(()=>`<div class="row"><span class="sk" style="width:24px;height:24px;border-radius:50%"></span><div class="row-main"><span class="sk" style="height:14px;width:65%"></span></div></div>`).join('')}</section>`;
+  let items = first
+    ? [['Complete Learner Setup',1,1,0],['Answer 20 questions',0,20],['Finish 1 Practice',0,1]]
+    : [['Answer 20 questions',12,20],['Review 10 incorrect answers',10,10],['Complete 1 Challenge',0,1]];
+  if (STATE==='done') items = items.map(([t,_,m])=>[t,m,m]);
+  const doneN = items.filter(x=>x[1]>=x[2]).length;
+  const meta = doneN===items.length ? 'All done for today' : `${doneN} of ${items.length} done`;
+  return `<section class="sec an" aria-labelledby="g-t">${note(4)}${head(meta)}
+    <ul class="list">${items.map(([t,v,m,xp=50])=>{const done=v>=m;return `<li><a class="row" href="#">
+      <span class="chk ${done?'done':''}">${done?ic('check'):''}<span class="sr">${done?'Completed':'Not completed'}</span></span>
+      <span class="row-main"><span class="row-t ${done?'done-t':''}">${t}</span>
+        ${done?`<span class="row-s" style="display:block">Done</span>`:`<span class="row-s tnum" style="display:block">${v} of ${m}</span>${m>1?`<span class="bar" role="presentation"><span style="width:${v/m*100}%"></span></span>`:''}`}</span>
+      ${xp?`<span class="xp tnum">${done?'':'+'}${xp} XP${done?' earned':''}</span>`:''}</a></li>`}).join('')}</ul>
+    ${STATE==='done'?`<p class="small muted" style="margin:10px 0 0">150 XP earned today. New goals start at midnight.</p>`:''}
+  </section>`;
+}
+
+function readiness(){
+  const head = `<div class="sec-h"><h2 id="r-t">Exam Readiness</h2><span class="meta">Secondary · English</span><a class="more" href="#">Analytics</a></div>`;
+  if (loading) return `<section class="sec an" aria-busy="true" aria-labelledby="r-t">${note(5)}${head}<span class="sk" style="height:28px;width:45%"></span><span class="sk" style="height:12px;margin:26px 0 30px"></span><span class="sk" style="height:40px"></span></section>`;
+  if (STATE==='error') return `<section class="sec an" aria-labelledby="r-t">${note(5)}${head}
+    <div class="err" role="alert">${ic('alert')}<div><p>We couldn't load your readiness estimate.</p><button class="btn btn-secondary btn-sm">${ic('retry','i-sm')} Try Again</button></div></div></section>`;
+  const track = (band) => `<div class="track-wrap" role="img" aria-label="${band?'Estimated range 64 to 70 percent. ':'No estimate yet. '}Passing mark 75 percent.">
+      <div class="track">${band?'<span class="band" style="left:64%;width:6%"></span>':''}<span class="pass" style="left:75%"><span>Passing mark 75%</span></span></div>
+      <div class="scale" aria-hidden="true"><span>0</span><span>100</span></div></div>`;
+  if (first) return `<section class="sec an" aria-labelledby="r-t">${note(5)}${head}
+    ${track(false)}
+    <div class="empty"><p>Take 1 Mock Board Exam to see your estimate. It uses your real results only.</p><a class="more" style="margin:0;padding:10px 0" href="#">Browse Mock Board Exams</a></div></section>`;
+  return `<section class="sec an" aria-labelledby="r-t">${note(5)}${head}
+    <div class="est"><b class="tnum">64–70%</b><span class="muted small">estimated range</span></div>
+    ${track(true)}
+    <div class="stats">
+      <div class="stat"><div class="k">Average score</div><div class="v tnum">68%</div><div class="d">last 5 exams</div></div>
+      <div class="stat"><div class="k">Change</div><div class="v tnum">+4%</div><div class="d">from last week</div></div>
+    </div>
+    <details><summary>${ic('chev','i-sm')} How it's calculated</summary>
+      <p>Based on 6 exams and 412 answers in your track. Recent Mock Board Exams count most.</p>
+      <p>This is an estimate, not a prediction of your LET result.</p></details>
+    ${offline?`<p class="helper" style="margin-top:8px">Updated 8:42 PM</p>`:''}
+  </section>`;
+}
+
+function review(){
+  const head = `<div class="sec-h"><h2 id="v-t">Recommended Review</h2><a class="more" href="#">View All</a></div>`;
+  if (loading) return `<section class="sec an" aria-busy="true" aria-labelledby="v-t">${note(6)}${head}${[1,2].map(()=>`<div class="row"><div class="row-main"><span class="sk" style="height:14px;width:70%;margin-bottom:6px"></span><span class="sk" style="height:12px;width:45%"></span></div><span class="sk" style="width:80px;height:44px"></span></div>`).join('')}</section>`;
+  if (first) return `<section class="sec an" aria-labelledby="v-t">${note(6)}<div class="sec-h"><h2 id="v-t">Recommended Review</h2></div>
+    <div class="empty"><p>After your first exam, topics to strengthen will appear here.</p></div></section>`;
+  const items = [
+    ['Assessment of Learning','Professional Education','48% accuracy · 14 questions', !offline || true],
+    ['Literary Criticism','Specialization: English','55% accuracy · 9 questions', !offline]
+  ];
+  return `<section class="sec an" aria-labelledby="v-t">${note(6)}${head}
+    <p class="small muted" style="margin:-6px 0 4px">From your last 5 exams.</p>
+    <ul class="list">${items.map(([t,s,m,ok],k)=>`<li><div class="row">
+      <div class="row-main"><div class="row-t">${t}</div><div class="row-s">${s}</div><div class="row-s tnum">${m}${offline&&k===0?' · Downloaded':''}</div></div>
+      ${ok?`<a class="btn btn-secondary btn-sm" href="#" aria-label="Review ${t}">Review</a>`:`<span style="text-align:right"><button class="btn btn-secondary btn-sm" aria-disabled="true" aria-label="Review ${t}, needs a connection">Review</button><span class="helper" style="justify-content:flex-end;margin-top:4px">Needs a connection</span></span>`}
+    </div></li>`).join('')}</ul></section>`;
+}
+
+function recent(){
+  const head = `<div class="sec-h"><h2 id="h-t">Recent Exams</h2><a class="more" href="#">Exam History</a></div>`;
+  if (loading) return `<section class="sec an" aria-busy="true" aria-labelledby="h-t">${note(7)}${head}${[1,2,3].map(()=>`<div class="row"><div class="row-main"><span class="sk" style="height:14px;width:60%;margin-bottom:6px"></span><span class="sk" style="height:12px;width:35%"></span></div><span class="sk" style="width:48px;height:16px"></span></div>`).join('')}</section>`;
+  if (first) return `<section class="sec an" aria-labelledby="h-t">${note(7)}<div class="sec-h"><h2 id="h-t">Recent Exams</h2></div>
+    <div class="empty"><p>No exams yet. Your results will appear here after your first session.</p></div></section>`;
+  const rows = [
+    ['Mock Board Exam','General Education','72%','Needs Improvement','Nov 27'],
+    ['Challenge','Professional Education','84%','Passed','Nov 26'],
+    ['Practice','Specialization: English','30 questions','Completed','Nov 25']
+  ];
+  return `<section class="sec an" aria-labelledby="h-t">${note(7)}${head}
+    <ul class="list">${rows.map(([m,s,sc,st,d])=>`<li><a class="row" href="#">
+      <span class="row-main"><span class="row-t" style="display:block">${m}</span><span class="row-s" style="display:block">${s} · ${d}</span></span>
+      <span style="text-align:right"><span class="score tnum" style="display:block">${sc}</span><span class="row-s">${st}</span></span>
+      ${ic('chev','i-sm chev')}</a></li>`).join('')}</ul></section>`;
+}
+
+const conn = offline ? `<div class="conn" role="status">${ic('wifiOff','i-sm')}<span><strong>You're offline.</strong> Showing data from 8:42 PM. 1 session waiting to sync.</span></div>` : '';
+
+document.getElementById('root').innerHTML = `
+<div class="app ${NOTES?'notes':''}">
+  <aside class="sidebar an" aria-label="Primary">${note(8)}
+    <div class="wordmark"><span class="logo-ph" aria-hidden="true">S</span><span>Sulong</span></div>
+    <nav class="snav" aria-label="Primary">${navLinks()}</nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="wordmark"><span class="logo-ph" aria-hidden="true">S</span>Sulong</div>
+      <span class="page-t">Overview</span>
+      <span class="spacer"></span>
+      <span class="an"><button class="icon-btn" aria-label="Notifications, 2 unread">${ic('bell')}<span class="dot"></span></button>${note(9)}</span>
+    </header>
+    ${conn}
+    <main class="content" id="main">
+      <div class="greet-wrap">
+        <div class="greet an">${note(1)}<h1>${greeting}</h1><p>Small progress is still progress.</p></div>
+        ${progressStrip()}
+      </div>
+      <div class="col">${nextStep()}${goals()}${recent()}</div>
+      <div class="col">${readiness()}${review()}</div>
+      <p class="foot an">${note(10)}Sulong is an independent review platform, not affiliated with the PRC.</p>
+    </main>
+  </div>
+  <nav class="bnav an" aria-label="Primary">${navLinks()}</nav>
+</div>`;
+
+/* Mobile reading order: greeting, progress, next, goals, readiness, review, recent.
+   Desktop: left = next, goals, recent; right = readiness, review. */
+const mq = matchMedia('(max-width:1199px)');
+function order(){
+  const c = document.querySelector('.content');
+  const [left,right] = c.querySelectorAll('.col');
+  const [nx,gl,rc] = left.children, [rd,rv] = right.children;
+  if (mq.matches){ [nx,gl,rd,rv,rc].forEach((el,i)=>el.style.order=i+2); c.querySelector('.foot').style.order=20; }
+  else { [nx,gl,rc,rd,rv].forEach(el=>el.style.order=''); }
+}
+order(); mq.addEventListener('change', order);
+</script>
+</body>
+</html>

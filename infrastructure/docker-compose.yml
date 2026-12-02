@@ -1,0 +1,47 @@
+# Local DEV stack (hot-reload web). For deploys use the Coolify-ready docker-compose.yml at the repo root.
+# Usage (from repo root): docker compose -f infrastructure/docker-compose.yml up --build
+# Dev-only credentials below; never reuse them anywhere real.
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sulong
+      POSTGRES_PASSWORD: sulong-local-only
+      POSTGRES_DB: sulong_dev
+    ports: ["54329:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sulong"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://sulong:sulong-local-only@postgres:5432/sulong_dev
+      API_BIND: 0.0.0.0:8080
+      APP_ORIGIN: http://localhost:3000
+      COOKIE_SECURE: "false"     # plain http locally
+      TRUST_PROXY: "true"        # requests arrive through the Next.js rewrite
+      BOOTSTRAP_ADMIN_EMAIL: admin@sulong.local
+      BOOTSTRAP_ADMIN_PASSWORD: change-me-now-please
+    ports: ["8080:8080"]
+
+  web:
+    image: node:22-bookworm
+    working_dir: /repo
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm --filter @sulong/web dev -- --hostname 0.0.0.0"
+    environment:
+      # The web app rewrites /api/v1/* to this origin so the browser stays same-origin.
+      API_ORIGIN: http://api:8080
+    volumes: [..:/repo]
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

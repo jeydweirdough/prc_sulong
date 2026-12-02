@@ -1,0 +1,12 @@
+{
+  "name": "@sulong/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test -c .",
+    "install-browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

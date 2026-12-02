@@ -1,0 +1,161 @@
+/*
+ * Sulong visual tokens v5: "Teal and Sun" (Dec 2026), from the user's Home / Calendar reference.
+ * Teal owns dark regions and reads as text; sun orange is the call to action; peach and white are card grounds.
+ * Rounded corners, soft shadows, plain sentence-case type. Components read these tokens, so a change here
+ * reaches every screen.
+ *
+ * Previous: v4 "The Answer Booklet", in green.
+ * The Graded Blue Book system from the user's new_test_creation project (paper stock, square corners,
+ * ruled leaves with a printed red margin, colour that owns whole regions, Archivo / Archivo Narrow /
+ * Courier Prime), with Sulong's green as the cover colour. Source: docs/design/visual-direction.md.
+ *
+ * Fill-or-read rule: a colour that sets type on stock must be a text value.
+ *   --primary (#15803d) bears white text (5.0:1) and reads as text on stock.
+ *   --primary-fill (#22c55e) and --success-fill draw rules, strokes and focus only. Never text.
+ * Correct answers use the tick green (olive, #3d6f28 text), distinct from the brand green, and always carry
+ * the drawn tick and a word.
+ */
+:root {
+  color-scheme: light;
+
+  /* Paper */
+  --bg: #f4f5f2; /* desk stock */
+  --surface: #ffffff; /* card ground */
+  --surface-2: #ebede8; /* sunk leaf: recessed, read-only, table heads */
+  --line: #d5d9d2; /* hairline */
+  --line-strong: #b4b9b1; /* structural seam, control strokes */
+  --line-faint: #e4e7e1; /* the ruled writing field */
+  --margin-rule: transparent; /* v5: no printed margin; the gutter stays for the question number */
+
+  /* Ink */
+  --ink: #14181d;
+  --ink-2: #333b44; /* soft ink */
+  --ink-3: #5f6873; /* pencil: metadata, labels (5.4:1) */
+  --ink-4: #7b8490; /* light pencil: non-text only */
+
+  /* Cover green: owns whole regions (header strip, banners, rail, auth board) and the primary action. */
+  --primary: #1f4b57; /* teal: links, selected states, solid tiles; reads as text */
+  --primary-ink: #ffffff;
+  --primary-deep: #173a43;
+  --primary-fill: #f9b56b; /* bars, rings, focus strokes */
+  --primary-soft: #e4eef0;
+  --cover: #1f4b57; /* dark regions: rail, header, hero cards */
+  --cover-deep: #173a43;
+  --cover-2: #2b5f6c;
+  --cover-ink: #ffffff;
+
+  /* Sun: the call to action */
+  --cta: #f9b56b;
+  --cta-deep: #f3a24a;
+  --cta-ink: #ffffff;
+  --peach: #fdebd9;
+
+  /* Tick green, examiner red, caution flag */
+  --success: #3d6f28;
+  --success-fill: #60a644;
+  --success-soft: #edf5e9;
+  --warning: #8a5a00;
+  --warning-fill: #b26b00;
+  --warning-soft: #fdf4e6;
+  --danger: #c1352c;
+  --danger-deep: #8d221b;
+  --danger-soft: #fbeceb;
+
+  /* Paper has square corners. Depth is rule weight and stock tone; one shadow for lifted layers only. */
+  --radius-control: 14px;
+  --radius-section: 24px;
+  --radius-sheet: 28px;
+  --shadow-card: 0 2px 10px rgb(31 75 87 / 0.06);
+  --elevation: 0 10px 30px -10px rgb(31 75 87 / 0.35);
+  --rule-pitch: 28px;
+  --margin-w: 44px;
+
+  /* Ink and paper motion: marks draw, leaves slide sideways, nothing bounces. */
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-ui: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-label: var(--font-ui);
+  --font-measure: var(--font-ui);
+  /* How the `label` and `measure` utilities render. */
+  --label-case: none;
+  --label-track: 0;
+  --label-weight: 600;
+  --measure-weight: 600;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --margin-w: 72px;
+  }
+}
+
+/* Night booklet: the same world under a desk lamp. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1216;
+    --surface: #161a1f;
+    --surface-2: #1e2329;
+    --line: #2b3138;
+    --line-strong: #414953;
+    --line-faint: #20262c;
+    --margin-rule: transparent;
+    --ink: #e8ebee;
+    --ink-2: #c3c9d0;
+    --ink-3: #9aa2ac;
+    --ink-4: #7d8590;
+    --primary: #8ccfdc;
+    --primary-ink: #0d2228;
+    --primary-deep: #b5e2ea;
+    --primary-fill: #f9b56b;
+    --primary-soft: #18323a;
+    --cover: #1f4b57;
+    --cover-deep: #173a43;
+    --cover-2: #2b5f6c;
+    --peach: #3a2c1f;
+    --success: #8fcf73;
+    --success-fill: #5f9e45;
+    --success-soft: #1b2a17;
+    --warning: #f0b45a;
+    --warning-fill: #d08a1e;
+    --warning-soft: #2e2412;
+    --danger: #f2877d;
+    --danger-deep: #f6aaa2;
+    --danger-soft: #331a18;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --surface: #161a1f;
+  --surface-2: #1e2329;
+  --line: #2b3138;
+  --line-strong: #414953;
+  --line-faint: #20262c;
+  --margin-rule: transparent;
+  --ink: #e8ebee;
+  --ink-2: #c3c9d0;
+  --ink-3: #9aa2ac;
+  --ink-4: #7d8590;
+  --primary: #8ccfdc;
+  --primary-ink: #0d2228;
+  --primary-deep: #b5e2ea;
+  --primary-fill: #f9b56b;
+  --primary-soft: #18323a;
+  --cover: #1f4b57;
+  --cover-deep: #173a43;
+  --cover-2: #2b5f6c;
+  --peach: #3a2c1f;
+  --success: #8fcf73;
+  --success-fill: #5f9e45;
+  --success-soft: #1b2a17;
+  --warning: #f0b45a;
+  --warning-fill: #d08a1e;
+  --warning-soft: #2e2412;
+  --danger: #f2877d;
+  --danger-deep: #f6aaa2;
+  --danger-soft: #331a18;
+}
