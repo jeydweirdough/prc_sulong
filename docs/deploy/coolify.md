@@ -4,72 +4,70 @@ One Docker Compose resource runs three containers: `postgres`, `api` (Rust) and 
 Only `web` gets a public domain. The browser calls same-origin `/api/*` and Next.js forwards it
 to `http://api:8080` on the internal network.
 
-| File | What it is |
-|---|---|
-| `docker-compose.yml` (repo root) | The Coolify stack |
-| `apps/api/Dockerfile` | API image. Build context is the repo root; migrations and seed SQL are compiled in |
-| `apps/web/Dockerfile` | Web image. Next.js standalone server, build context is the repo root |
-| `.env.production.example` | Every production variable, explained |
-| `.dockerignore` | Keeps `node_modules`, `target`, `.next`, `.env` files and dev data out of builds |
+## Env files: which is which
+
+| File | Used by | In git? |
+|---|---|---|
+| `.env.production` (repo root) | **Production.** Every production setting. Paste it all into Coolify | No (ignored) |
+| `apps/api/.env` | Local development only (`cargo run`) | No (ignored) |
+| `apps/api/.env.example` | Template for a new developer's `apps/api/.env` | Yes |
+
+That's all. Production never reads `apps/api/.env`, and development never reads `.env.production`.
 
 ## First deploy
 
 1. Coolify: **New Resource > Public/Private Repository**, pick this repo and branch.
 2. Build pack: **Docker Compose**. Compose file location: `/docker-compose.yml`.
-3. On the `web` service, set the **Domain** (for example `https://sulong.example.com`).
-   Coolify generates `SERVICE_FQDN_WEB_3000` / `SERVICE_URL_WEB` from it.
-4. **Environment Variables**: copy what you need from `.env.production.example` (repo root;
-   every variable is explained there). The minimum:
-   - `BOOTSTRAP_ADMIN_EMAIL`: your admin email.
-   - `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`: so verify-email and
-     password-reset emails are actually sent.
-   Coolify generates the database user/password and `SERVICE_PASSWORD_ADMIN` itself.
-5. Deploy. The API applies database migrations on every start, then creates the first admin.
+3. On the **web** service, set the **Domain**, for example `https://sulong.example.com`.
+4. In `.env.production`, set `APP_ORIGIN` to that same domain and `BOOTSTRAP_ADMIN_EMAIL`
+   to your email.
+5. Coolify > **Environment Variables** > **Developer view**: paste the whole `.env.production`.
+6. Deploy. The API applies the database migrations and creates your admin account.
+7. Sign in at `https://your-domain/sign-in` with `BOOTSTRAP_ADMIN_EMAIL` and
+   `BOOTSTRAP_ADMIN_PASSWORD`, then change the password in the app.
 
-## The first admin account
+## What's in `.env.production`
 
-**Automatic (recommended for the first deploy).** With `BOOTSTRAP_ADMIN_EMAIL` set, the API
-creates that admin on start, but only while no admin exists yet. The password is
-`SERVICE_PASSWORD_ADMIN` in Coolify's Environment tab. Sign in at `https://your-domain/sign-in`;
-you land in the admin area (`/admin`). Once any admin exists, these two values are ignored, so
-changing them later does nothing.
+| Group | Variables | Notes |
+|---|---|---|
+| Site | `APP_ORIGIN`, `APP_ENV` | `APP_ORIGIN` must be your https domain; `APP_ENV=production` |
+| Database | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Generated. **Never change after the first deploy**: the stored data uses them |
+| First admin | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Used only while no admin exists |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail with an app password. Without SMTP, reset/verify links only go to the api log |
+| Defaults | `SEED_SAMPLE_DATA=false`, `COOKIE_SECURE=true`, `APP_TZ_OFFSET_MINUTES=480`, `DB_MAX_CONNECTIONS=10`, `RUST_LOG` | Leave as is |
 
-**Manual, or recovering a locked-out admin.** Coolify > your resource > **api** container >
-**Terminal**:
+## Recovering or adding an admin
+
+Coolify > your resource > **api** container > **Terminal**:
 
 ```sh
 sulong-api create-admin you@yourdomain.com --name "Your Name"
 # type the password (10+ characters), press Enter
 ```
 
-It creates the admin, or, if the email already has an account, makes it an admin with the new
-password and signs out its old sessions. Run it again any time you need to reset an admin.
+It creates the admin. If the email already has an account, it makes it an admin with the new
+password and signs out its old sessions.
 
 ## Startup safety checks
 
-With `APP_ENV=production` (the image default) the API **refuses to start** when:
-- `APP_ORIGIN` / the domain is not `https://`. Set an https domain on the web service first.
-- `COOKIE_SECURE` is false.
-- `SEED_SAMPLE_DATA=true` (use `APP_ENV=staging` for a demo server with sample content).
-- `BOOTSTRAP_ADMIN_PASSWORD` is the example password `change-me-now-please`.
-- The first-admin values are set but invalid (bad email, password under 10 characters).
+With `APP_ENV=production` the API **refuses to start**, and prints why in the api log, when:
+- `APP_ORIGIN` is not `https://`, or `COOKIE_SECURE` is false.
+- `SEED_SAMPLE_DATA=true`. For a demo server with sample content use `APP_ENV=staging`.
+- `BOOTSTRAP_ADMIN_PASSWORD` is the dev example `change-me-now-please`, or the admin email or
+  password is invalid.
 
-It only **warns** (in the api logs) when SMTP is not configured. The reason is printed in the
-api container log. To check a set of values without starting the server, run
-`sulong-api check-config` in the api terminal.
+The deploy also stops early if `POSTGRES_PASSWORD` or `APP_ORIGIN` is missing. Check a set of
+values without starting the server: `sulong-api check-config` in the api terminal.
 
 ## Good to know
 
 - **Database data** lives in the `sulong-pgdata` volume. Turn on Coolify's scheduled backups for it.
-- **Changing the domain**: redeploy so the API picks up the new `SERVICE_URL_WEB` (used in
-  verify-email and reset-password links).
-- **API_ORIGIN is a build argument**, not a runtime variable: Next.js bakes the `/api/*`
-  forwarding target into the build. It stays `http://api:8080` unless you rename the service.
+- **Changing the domain**: update both the web service domain and `APP_ORIGIN`, then redeploy.
+- **API_ORIGIN** (`http://api:8080`) is baked into the web image at build time by
+  `docker-compose.yml`; it's not something you set.
 - **Health checks**: API `GET /healthz`, web `GET /`. `web` waits for a healthy `api`, which waits
   for a healthy `postgres`.
-- **Shutdown**: the API finishes in-flight requests on SIGTERM, so redeploys don't cut requests.
 - **Using Neon instead of the bundled Postgres**: remove the `postgres` service and the
   `depends_on` on it, and set `DATABASE_URL` on `api` to the Neon URL (`?sslmode=require`).
-- **Local run of the same stack**: create a `.env` with `SERVICE_PASSWORD_POSTGRES=...`,
-  `COOKIE_SECURE=false`, then `docker compose up --build` and publish port 3000
-  (or use `infrastructure/docker-compose.yml` for the hot-reload dev stack).
+- **Plain Docker host** (no Coolify): `docker compose --env-file .env.production up --build -d`,
+  with a reverse proxy providing HTTPS in front of port 3000.

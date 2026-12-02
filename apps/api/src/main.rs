@@ -71,7 +71,7 @@ fn enforce_config(config: &Config) {
         for e in &errors {
             eprintln!("configuration error: {e}");
         }
-        eprintln!("Fix the environment variables above (see .env.production.example).");
+        eprintln!("Fix the environment variables above (production: .env.production, guide: docs/deploy/coolify.md).");
         std::process::exit(2);
     }
 }
