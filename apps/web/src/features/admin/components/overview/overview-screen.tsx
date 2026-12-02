@@ -15,7 +15,7 @@ import { ADMIN_FEEDBACK, ADMIN_TERMS, CONTENT_STATUS_LABEL } from "@/shared/cont
 
 const QUICK_LINKS = [
   { href: "/admin/questions/new", label: "Write a question", note: ADMIN_TERMS.questionEditor },
-  { href: "/admin/questions/import", label: "Import questions from CSV", note: ADMIN_TERMS.questionImport },
+  { href: "/admin/questions/import", label: "Import questions", note: ADMIN_TERMS.questionImport },
   { href: "/admin/exams/new", label: "Build an exam", note: ADMIN_TERMS.examBuilder },
   { href: "/admin/exams/monitoring", label: "Watch live attempts", note: ADMIN_TERMS.examMonitoring },
   { href: "/admin/announcements", label: "Post an announcement", note: ADMIN_TERMS.announcements },

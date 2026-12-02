@@ -1,13 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Archive, CircleDashed, Check } from "lucide-react";
+import { CheckCircle2, Archive, CircleDashed, Check, SlidersHorizontal } from "lucide-react";
 import type { ContentStatus } from "@sulong/contracts";
 import { isApiError } from "@/shared/lib/api";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/shared/ui/dialog";
 import { FormError } from "@/shared/ui/field";
+import { MoreActions, type MoreAction } from "@/shared/ui/disclosure";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { useIsWide } from "@/shared/lib/use-media-query";
 import { StatusTag } from "@/shared/ui/status-tag";
 import { ACTIONS, CONTENT_STATUS_LABEL, ERRORS } from "@/shared/content";
 
@@ -178,34 +181,103 @@ export function LoadMore({
   );
 }
 
-/** Server-side filter bar: a labelled form region; children are Field controls. */
+/**
+ * Server-side filter bar: a labelled search region. From 768 px every field sits inline. On phones
+ * only `primary` (usually the search box) stays visible; the other fields move into a "Filters"
+ * sheet whose button shows how many are set (`activeCount`), so the list starts near the top.
+ */
 export function FilterBar({
   label,
   children,
+  primary,
+  activeCount = 0,
   onReset,
   className,
 }: {
   label: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  primary?: React.ReactNode;
+  activeCount?: number;
   onReset?: () => void;
   className?: string;
 }) {
+  const wide = useIsWide();
+  const [open, setOpen] = React.useState(false);
+  const count = React.Children.toArray(children).length;
+  const reset = onReset ? (
+    <Button variant="ghost" type="button" onClick={onReset}>
+      Clear filters
+    </Button>
+  ) : null;
+  // Nothing worth hiding: a single field stays inline everywhere.
+  const collapse = !wide && count > (primary ? 0 : 1);
+
+  if (!collapse) {
+    return (
+      <form
+        role="search"
+        aria-label={label}
+        onSubmit={(e) => e.preventDefault()}
+        className={cn("grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]", className)}
+      >
+        {primary}
+        {children}
+        {reset ? <div>{reset}</div> : null}
+      </form>
+    );
+  }
+
   return (
-    <form
-      role="search"
-      aria-label={label}
-      onSubmit={(e) => e.preventDefault()}
-      className={cn("grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]", className)}
-    >
-      {children}
-      {onReset ? (
-        <div>
-          <Button variant="ghost" type="button" onClick={onReset}>
-            Clear filters
+    <form role="search" aria-label={label} onSubmit={(e) => e.preventDefault()} className="flex items-end gap-2">
+      {primary ? <div className="min-w-0 flex-1">{primary}</div> : null}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>
+          <Button variant="secondary" type="button" className={primary ? "shrink-0" : "w-full"}>
+            <SlidersHorizontal aria-hidden />
+            Filters
+            {activeCount ? <span className="tnum">({activeCount})</span> : null}
           </Button>
-        </div>
-      ) : null}
+        </SheetTrigger>
+        <SheetContent
+          className="overflow-y-auto"
+          // Focus the sheet, not its first input, so the phone keyboard doesn't cover the filters.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+        >
+          <SheetTitle>Filters</SheetTitle>
+          <SheetDescription className="sr-only">{label}</SheetDescription>
+          <div className="flex flex-col gap-3">{children}</div>
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            {reset}
+            <SheetClose asChild>
+              <Button variant="primary" type="button">
+                Show results
+              </Button>
+            </SheetClose>
+          </div>
+        </SheetContent>
+      </Sheet>
     </form>
+  );
+}
+
+/** Table cells that only earn their space from 768 px; phones get the essentials (and a `PhoneMeta` line). */
+export const wideCell = "hidden md:table-cell";
+
+/** Secondary values tucked under a row's main cell on phones, where their own columns are hidden. */
+export function PhoneMeta({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <span className={cn("mt-0.5 block text-xs font-normal text-ink-3 md:hidden", className)}>{children}</span>;
+}
+
+/** Row actions: the ⋮ menu for one row (edit, toggle, delete), named after the row for screen readers. */
+export function RowMenu({ name, actions }: { name: string; actions: (MoreAction | false | null | undefined)[] }) {
+  const list = actions.filter(Boolean) as MoreAction[];
+  return (
+    <div className="-my-1.5 flex justify-end">
+      <MoreActions label={`Actions for ${name}`} actions={list} />
+    </div>
   );
 }
 

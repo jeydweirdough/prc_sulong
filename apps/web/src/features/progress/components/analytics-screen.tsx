@@ -9,6 +9,7 @@ import { LEVEL_LABEL, MESSAGES, READINESS_DISCLAIMER, TERMS } from "@/shared/con
 import { calendarDate, pct } from "@/shared/lib/format";
 import { textLinkClass } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
+import { CollapsibleSection, ShowMore } from "@/shared/ui/disclosure";
 import { Pill, SoftBar, StatChip, Tile, smallButton } from "@/shared/ui/kit";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton, SkeletonRows } from "@/shared/ui/skeleton";
@@ -47,7 +48,10 @@ function MasteryRow({ name, sub, accuracy, answered }: { name: string; sub?: str
   );
 }
 
-/** B17 Performance Analytics. Readiness is an estimate with its evidence; XP is not shown here. */
+/**
+ * B17 Performance Analytics. Readiness and the weakest subjects/topics lead; trend, habits and bests
+ * are closed cards with a one-line summary. Readiness is an estimate with its evidence; XP is not shown here.
+ */
 export function AnalyticsScreen() {
   const { data, isPending, isError, error, refetch, isRefetching } = useAnalytics();
   const { data: profile } = useProfile();
@@ -60,6 +64,17 @@ export function AnalyticsScreen() {
     <ErrorState message={`We couldn't load your ${what}.`} error={error} onRetry={retry} retrying={isRefetching} />
   );
   const topics = data ? [...data.topics].sort((a, b) => a.accuracy_pct - b.accuracy_pct) : [];
+  const trend = data?.trend ?? [];
+  const trendSummary = data
+    ? trend.length >= 2
+      ? `${pct(trend[0].score_pct)} → ${pct(trend[trend.length - 1].score_pct)} weekly average`
+      : "Appears after two weeks of exams"
+    : undefined;
+  const habitsSummary = data
+    ? `${pct(data.completion_rate)} of exams finished${data.avg_seconds_per_question ? ` · ${Math.round(data.avg_seconds_per_question)}s per question` : ""}`
+    : undefined;
+  const best = data?.personal_bests[0];
+  const bestsSummary = data ? (best ? `Best: ${pct(best.score_pct)} on ${best.exam_title}` : "Your best scores will appear here") : undefined;
 
   return (
     <Content>
@@ -98,8 +113,7 @@ export function AnalyticsScreen() {
             <p className="mt-3 border-t border-line pt-3 text-xs text-ink-2">{READINESS_DISCLAIMER}</p>
           </Section>
 
-          <Section aria-labelledby="trend-h" busy={isPending}>
-            <SectionHeader id="trend-h" title="Score Trend" meta={data?.trend.length ? "weekly average" : undefined} />
+          <CollapsibleSection title="Score Trend" summary={trendSummary} rememberKey="progress.trend">
             {data ? (
               data.trend.length >= 2 ? (
                 <>
@@ -135,7 +149,7 @@ export function AnalyticsScreen() {
             ) : (
               <Skeleton className="h-56 w-full" />
             )}
-          </Section>
+          </CollapsibleSection>
         </div>
 
         <div className="flex flex-col gap-4 xl:gap-5">
@@ -143,11 +157,14 @@ export function AnalyticsScreen() {
             <SectionHeader id="subjects-h" title="Subject Mastery" />
             {data ? (
               data.subjects.length ? (
-                <ul className="divide-y divide-line">
-                  {data.subjects.map((s) => (
-                    <MasteryRow key={s.subject} name={s.subject} accuracy={s.accuracy_pct} answered={s.answered} />
-                  ))}
-                </ul>
+                <div className="flex flex-col">
+                  <ShowMore
+                    items={data.subjects}
+                    initial={3}
+                    className="divide-y divide-line"
+                    render={(s) => <MasteryRow key={s.subject} name={s.subject} accuracy={s.accuracy_pct} answered={s.answered} />}
+                  />
+                </div>
               ) : (
                 <EmptyState>Subject accuracy appears after your first exam.</EmptyState>
               )
@@ -167,17 +184,22 @@ export function AnalyticsScreen() {
             />
             {data ? (
               topics.length ? (
-                <ul className="divide-y divide-line">
-                  {topics.map((t) => (
-                    <MasteryRow
-                      key={`${t.subject}-${t.topic}`}
-                      name={t.topic}
-                      sub={t.subject}
-                      accuracy={t.accuracy_pct}
-                      answered={t.answered}
-                    />
-                  ))}
-                </ul>
+                <div className="flex flex-col">
+                  <ShowMore
+                    items={topics}
+                    initial={3}
+                    className="divide-y divide-line"
+                    render={(t) => (
+                      <MasteryRow
+                        key={`${t.subject}-${t.topic}`}
+                        name={t.topic}
+                        sub={t.subject}
+                        accuracy={t.accuracy_pct}
+                        answered={t.answered}
+                      />
+                    )}
+                  />
+                </div>
               ) : (
                 <EmptyState>Topics to strengthen appear after your first exam.</EmptyState>
               )
@@ -188,11 +210,10 @@ export function AnalyticsScreen() {
             )}
           </Section>
 
-          <Section aria-labelledby="habits-h" busy={isPending}>
-            <SectionHeader id="habits-h" title="Study Habits" />
+          <CollapsibleSection title="Study Habits" summary={habitsSummary} rememberKey="progress.habits">
             {data ? (
               <div className="grid grid-cols-2 gap-2.5">
-                <StatChip icon={CheckCircle2} label="Completion rate" value={pct(data.completion_rate * 100)} note="exams finished" />
+                <StatChip icon={CheckCircle2} label="Completion rate" value={pct(data.completion_rate)} note="exams finished" />
                 <StatChip
                   icon={Timer}
                   label="Time per question"
@@ -205,14 +226,17 @@ export function AnalyticsScreen() {
             ) : (
               <Skeleton className="h-14" />
             )}
-          </Section>
+          </CollapsibleSection>
 
-          <Section aria-labelledby="bests-h" busy={isPending}>
-            <SectionHeader id="bests-h" title="Personal Bests" />
+          <CollapsibleSection title="Personal Bests" summary={bestsSummary} rememberKey="progress.bests">
             {data ? (
               data.personal_bests.length ? (
-                <ul className="divide-y divide-line">
-                  {data.personal_bests.map((b) => (
+                <div className="flex flex-col">
+                  <ShowMore
+                    items={data.personal_bests}
+                    initial={3}
+                    className="divide-y divide-line"
+                    render={(b) => (
                     <li key={`${b.exam_title}-${b.date}`} className="flex min-h-16 items-center gap-3 py-2.5">
                       <Tile icon={Trophy} size="sm" />
                       <span className="min-w-0 flex-1">
@@ -221,8 +245,9 @@ export function AnalyticsScreen() {
                       </span>
                       <Pill tone="primary">{pct(b.score_pct)}</Pill>
                     </li>
-                  ))}
-                </ul>
+                    )}
+                  />
+                </div>
               ) : (
                 <EmptyState>Your best scores will appear here.</EmptyState>
               )
@@ -235,7 +260,7 @@ export function AnalyticsScreen() {
               {TERMS.examHistory}
               <ChevronRight aria-hidden className="size-4" />
             </Link>
-          </Section>
+          </CollapsibleSection>
         </div>
       </div>
     </Content>

@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Upload } from "lucide-react";
 import type { AdminQuestion } from "@sulong/contracts";
 import { useCursorList, useSubjects, useTopics } from "@/features/admin/api/admin";
-import { AdminPage, ContentStatusTag, FilterBar, LoadMore, TableFrame, thead, useDebounced } from "@/features/admin/components/common";
+import { AdminPage, ContentStatusTag, FilterBar, LoadMore, PhoneMeta, TableFrame, thead, useDebounced, wideCell } from "@/features/admin/components/common";
 import { qk } from "@/shared/lib/query";
 import { shortDate } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -81,10 +81,16 @@ export function QuestionBankScreen() {
         </>
       }
     >
-      <FilterBar label="Filter questions" onReset={anyFilter ? () => setFilters(readFilters(new URLSearchParams())) : undefined}>
-        <Field id="qb-q" label="Search stem" className="sm:col-span-2 lg:col-span-1">
-          {(p) => <TextInput {...p} type="search" value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="Words in the question" />}
-        </Field>
+      <FilterBar
+        label="Filter questions"
+        activeCount={KEYS.filter((k) => k !== "q" && filters[k]).length}
+        onReset={anyFilter ? () => setFilters(readFilters(new URLSearchParams())) : undefined}
+        primary={
+          <Field id="qb-q" label="Search stem" className="sm:col-span-2 lg:col-span-1">
+            {(p) => <TextInput {...p} type="search" value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="Words in the question" />}
+          </Field>
+        }
+      >
         <Field id="qb-tag" label="Tag" hint="Exact tag">
           {(p) => <TextInput {...p} type="search" value={filters.tag} onChange={(e) => set("tag", e.target.value)} placeholder="e.g. assessment" autoComplete="off" />}
         </Field>
@@ -158,10 +164,10 @@ export function QuestionBankScreen() {
             <TableCaption>Questions, filtered on the server. Newest first.</TableCaption>
             <TableHeader className={thead}>
               <tr>
-                <TableHead scope="col" className="w-[42%]">Question</TableHead>
-                <TableHead scope="col" className="min-w-44">Subject and topic</TableHead>
-                <TableHead scope="col">Difficulty</TableHead>
-                <TableHead scope="col">Status</TableHead>
+                <TableHead scope="col" className="md:w-[42%]">Question</TableHead>
+                <TableHead scope="col" className={`min-w-44 ${wideCell}`}>Subject and topic</TableHead>
+                <TableHead scope="col" className={wideCell}>Difficulty</TableHead>
+                <TableHead scope="col" className="w-28 md:w-auto">Status</TableHead>
                 <TableHead scope="col" className="hidden text-right lg:table-cell">Version</TableHead>
                 <TableHead scope="col" className="hidden lg:table-cell">Updated</TableHead>
               </tr>
@@ -173,8 +179,11 @@ export function QuestionBankScreen() {
                     <Link href={`/admin/questions/${item.id}`} className="line-clamp-2 font-semibold text-ink underline-offset-[3px] hover:underline">
                       {item.stem}
                     </Link>
+                    <PhoneMeta>
+                      {item.subject_name} · {item.topic_name} · {DIFFICULTY_LABEL[item.difficulty] ?? item.difficulty}
+                    </PhoneMeta>
                     {item.tags?.length ? (
-                      <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Tags">
+                      <ul className="mt-1.5 hidden flex-wrap gap-1 md:flex" aria-label="Tags">
                         {item.tags.map((t) => (
                           <li key={t}>
                             <button
@@ -191,11 +200,11 @@ export function QuestionBankScreen() {
                       </ul>
                     ) : null}
                   </TableHead>
-                  <TableCell>
+                  <TableCell className={wideCell}>
                     <span className="block">{item.subject_name}</span>
                     <span className="block text-xs text-ink-3">{item.topic_name}</span>
                   </TableCell>
-                  <TableCell>{DIFFICULTY_LABEL[item.difficulty] ?? item.difficulty}</TableCell>
+                  <TableCell className={wideCell}>{DIFFICULTY_LABEL[item.difficulty] ?? item.difficulty}</TableCell>
                   <TableCell>
                     <ContentStatusTag status={item.status} />
                     <span className="mt-1 block text-xs text-ink-3 lg:hidden">v{item.version} · {shortDate(item.updated_at)}</span>

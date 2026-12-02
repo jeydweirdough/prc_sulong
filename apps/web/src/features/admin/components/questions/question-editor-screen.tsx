@@ -10,8 +10,11 @@ import type {
   DuplicateMatch,
   QuestionBody,
 } from "@sulong/contracts";
+import type { AdminCompetency } from "@sulong/contracts";
 import {
+  adminQueryDefaults,
   useAdminQuery,
+  useAllTopics,
   useCompetencies,
   useSubjects,
   useTopics,
@@ -25,6 +28,7 @@ import {
 } from "@/features/admin/components/common";
 import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { TagInput } from "./tag-input";
+import { EDITOR_SYNC_MS, QuestionTextMode } from "./question-text-mode";
 import {
   CHOICE_KEYS,
   MAX_CHOICES,
@@ -36,6 +40,13 @@ import {
   validateQuestion,
   type QuestionForm,
 } from "@/features/admin/lib/question-schema";
+import {
+  applyParsedToForm,
+  formToTextInput,
+  parseSingleQuestion,
+  questionToText,
+  type TextCatalog,
+} from "@/features/admin/lib/question-text-format";
 import { api } from "@/shared/lib/api";
 import { qk } from "@/shared/lib/query";
 import { longDate, shortDate } from "@/shared/lib/format";
@@ -61,15 +72,53 @@ import { Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
 import { StatusTag } from "@/shared/ui/status-tag";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import {
   ADMIN_FEEDBACK,
   ADMIN_TERMS,
   DIFFICULTY_LABEL,
+  EDITOR_TEXT_COPY,
 } from "@/shared/content";
+
+type EditorMode = "form" | "text";
+const MODE_KEY = "sulong.editor.mode";
+
+/** Form or Text, remembered on this device. Client-only (admin renders after the session loads). */
+function useEditorMode() {
+  const [mode, setMode] = React.useState<EditorMode>(() => {
+    if (typeof window === "undefined") return "form";
+    try {
+      return window.localStorage.getItem(MODE_KEY) === "text" ? "text" : "form";
+    } catch {
+      return "form";
+    }
+  });
+  const set = React.useCallback((next: EditorMode) => {
+    setMode(next);
+    try {
+      window.localStorage.setItem(MODE_KEY, next);
+    } catch {
+      /* storage blocked: the choice just isn't kept */
+    }
+  }, []);
+  return [mode, set] as const;
+}
+
+/** Save validation messages as a list (text mode has no fields to show them on). */
+function errorList(errors: Record<string, string>): string[] {
+  return Object.entries(errors).map(([k, m]) => {
+    const n = /^choices\.(\d+)$/.exec(k);
+    return n
+      ? `Choice ${CHOICE_KEYS[Number(n[1])] ?? Number(n[1]) + 1}: ${m}`
+      : m;
+  });
+}
 
 type Feedback = {
   status: "idle" | "pending" | "success" | "error";
   error?: unknown;
+  /** A client-side error to show as is. */
+  message?: string;
   success?: string;
 };
 
@@ -149,12 +198,46 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
   const [checkedStem, setCheckedStem] = React.useState<string>("");
   const [archiveOpen, setArchiveOpen] = React.useState(false);
 
-  const dirty = JSON.stringify(form) !== baseline;
-  useUnsavedChanges(dirty);
-
   const subjects = useSubjects();
   const topics = useTopics(form.subject_id || null);
   const competencies = useCompetencies(form.topic_id || null);
+  const allTopics = useAllTopics();
+
+  // Text mode: `draft` is the text being edited and the last text copied into the form.
+  // null means the text is written fresh from the form (on entering text mode).
+  const [mode, setMode] = useEditorMode();
+  const [draft, setDraft] = React.useState<{
+    text: string;
+    synced: string;
+  } | null>(null);
+  const syncTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const latestText = React.useRef<string | null>(null);
+  React.useEffect(() => () => clearTimeout(syncTimer.current), []);
+  const catalog = React.useMemo<TextCatalog>(
+    () => ({
+      subjects: subjects.data ?? [],
+      topics: allTopics.data ?? [],
+      competencies: competencies.data,
+    }),
+    [subjects.data, allTopics.data, competencies.data],
+  );
+  const catalogReady = Boolean(
+    subjects.data &&
+    allTopics.data &&
+    (!form.competency_id || competencies.data),
+  );
+  const written = React.useMemo(
+    () =>
+      catalogReady ? questionToText(formToTextInput(form, catalog)) : null,
+    [catalogReady, form, catalog],
+  );
+  const text = draft?.text ?? written;
+  const textUnsynced = draft !== null && draft.text !== draft.synced;
+
+  const dirty = JSON.stringify(form) !== baseline || textUnsynced;
+  useUnsavedChanges(dirty);
 
   const id = current?.id;
   const status = current?.status ?? "draft";
@@ -186,6 +269,89 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
   });
   const busy = save.isPending || setStatus.isPending;
 
+  /** Competencies of a topic from the query cache, fetched when needed (same request as useCompetencies). */
+  const competenciesOf = (topicId: string) =>
+    qc.fetchQuery({
+      ...adminQueryDefaults,
+      queryKey: qk.admin.competencies(topicId),
+      queryFn: ({ signal }) =>
+        api.get<AdminCompetency[]>(`/admin/topics/${topicId}/competencies`, {
+          signal,
+        }),
+    });
+
+  /**
+   * Reads the text into the form. Blocking issues (no question, several, unreadable lines) keep the
+   * last good form; anything else is copied, codes unknown to the catalog leave their field as it was.
+   * Returns the new form, or null when the text was not applied.
+   */
+  function readText(
+    value: string,
+    base: QuestionForm,
+    comps?: AdminCompetency[],
+  ): QuestionForm | null {
+    const r = parseSingleQuestion(value);
+    if (r.blocking || !r.question) return null;
+    return applyParsedToForm(
+      base,
+      r.question,
+      { ...catalog, competencies: comps ?? catalog.competencies },
+      value,
+    ).form;
+  }
+
+  function onTextChange(value: string) {
+    latestText.current = value;
+    setDraft((d) => ({ text: value, synced: d?.synced ?? written ?? "" }));
+    clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => void syncText(value), EDITOR_SYNC_MS);
+  }
+
+  async function syncText(value: string) {
+    const r = parseSingleQuestion(value);
+    if (r.blocking || !r.question) return;
+    // The competency is matched against the text's topic, which may not be loaded yet.
+    const topicId = applyParsedToForm(form, r.question, catalog, value).form
+      .topic_id;
+    let comps: AdminCompetency[] | undefined;
+    if (r.question.competency_code && topicId) {
+      try {
+        comps = await competenciesOf(topicId);
+      } catch {
+        comps = undefined;
+      }
+    }
+    // A newer edit (or leaving text mode) superseded this one.
+    if (latestText.current !== value) return;
+    setDraft((d) => (d && d.text === value ? { ...d, synced: value } : d));
+    setForm((f) => readText(value, f, comps) ?? f);
+    setErrors({});
+  }
+
+  /** In text mode, copies the latest text into the form now. Null when the text has blocking issues. */
+  function flushText(): QuestionForm | null {
+    if (mode !== "text" || !draft) return form;
+    clearTimeout(syncTimer.current);
+    const next = readText(draft.text, form);
+    if (!next) return null;
+    setForm(next);
+    setDraft({ ...draft, synced: draft.text });
+    return next;
+  }
+
+  function switchMode(next: EditorMode) {
+    if (next === mode) return;
+    if (next === "form" && draft) {
+      if (!flushText() && !window.confirm(EDITOR_TEXT_COPY.confirmLeaveText))
+        return;
+    }
+    // Entering text mode writes the text fresh from the form.
+    clearTimeout(syncTimer.current);
+    latestText.current = null;
+    setDraft(null);
+    setMode(next);
+  }
+
   const update = <K extends keyof QuestionForm>(k: K, v: QuestionForm[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
     if (errors[k as string])
@@ -194,9 +360,10 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
 
   /** Saves when needed. Returns the saved detail, or null when validation or the request failed. */
   async function persist(
-    mode: "draft" | "publish",
+    kind: "draft" | "publish",
+    values: QuestionForm,
   ): Promise<AdminQuestionDetail | null> {
-    const r = validateQuestion(form, mode);
+    const r = validateQuestion(values, kind);
     if (!r.ok) {
       setErrors(r.fields);
       setFeedback({ status: "error", error: null });
@@ -204,7 +371,7 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
       return null;
     }
     setErrors({});
-    if (current && !dirty) return current;
+    if (current && JSON.stringify(values) === baseline) return current;
     try {
       const res = await save.mutateAsync(r.body);
       accept(res);
@@ -216,14 +383,30 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
     }
   }
 
+  /** The values to save: in text mode the latest text is read first. Null (with feedback) when it can't be read. */
+  function valuesToSave(): QuestionForm | null {
+    const values = flushText();
+    if (!values) {
+      setErrors({});
+      setFeedback({
+        status: "error",
+        error: null,
+        message: EDITOR_TEXT_COPY.textHasIssues,
+      });
+    }
+    return values;
+  }
+
   async function onSaveDraft() {
-    if (current && !dirty) {
+    const values = valuesToSave();
+    if (!values) return;
+    if (current && JSON.stringify(values) === baseline) {
       setFeedback({ status: "success", success: "No changes to save." });
       return;
     }
     setFeedback({ status: "pending" });
     const wasNew = !current;
-    const res = await persist("draft");
+    const res = await persist("draft", values);
     if (!res) return;
     setFeedback({
       status: "success",
@@ -235,9 +418,11 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
   }
 
   async function onPublish() {
+    const values = valuesToSave();
+    if (!values) return;
     setFeedback({ status: "pending" });
     const wasNew = !current;
-    const saved = await persist("publish");
+    const saved = await persist("publish", values);
     if (!saved) return;
     try {
       const res = await setStatus.mutateAsync({
@@ -279,7 +464,11 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
   }
 
   async function checkDuplicate() {
-    const stem = form.stem.trim();
+    const stem = (
+      mode === "text" && draft
+        ? (parseSingleQuestion(draft.text).question?.stem ?? "")
+        : form.stem
+    ).trim();
     if (!stem || stem === checkedStem) return;
     setCheckedStem(stem);
     try {
@@ -330,196 +519,238 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
       >
         <div className="flex min-w-0 flex-col gap-5">
           <Section aria-labelledby="qe-content">
-            <SectionHeader id="qe-content" title="Question" />
-            <div className="flex flex-col gap-4">
-              <Field
-                id="qe-stem"
-                label="Stem"
-                error={errors.stem}
-                hint="The question learners read. We check for duplicates when you leave this field."
-              >
-                {(p) => (
-                  <TextArea
-                    {...p}
-                    rows={4}
-                    value={form.stem}
-                    maxLength={4000}
-                    onChange={(e) => update("stem", e.target.value)}
-                    onBlur={() => void checkDuplicate()}
-                  />
-                )}
-              </Field>
+            <Tabs
+              value={mode}
+              onValueChange={(v) => switchMode(v as EditorMode)}
+            >
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <SectionHeader
+                  id="qe-content"
+                  title="Question"
+                  className="mb-0"
+                />
+                <TabsList
+                  aria-label={EDITOR_TEXT_COPY.modesLabel}
+                  className="sm:ml-auto"
+                >
+                  <TabsTrigger value="form" className="min-h-11">
+                    {EDITOR_TEXT_COPY.modeForm}
+                  </TabsTrigger>
+                  <TabsTrigger value="text" className="min-h-11">
+                    {EDITOR_TEXT_COPY.modeText}
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="text" className="mt-0">
+                <QuestionTextMode
+                  text={text}
+                  onTextChange={onTextChange}
+                  onBlur={() => void checkDuplicate()}
+                  form={form}
+                  catalog={catalog}
+                  errors={errorList(errors)}
+                  edited={draft !== null}
+                />
+              </TabsContent>
+              <TabsContent value="form" className="mt-0">
+                <div className="flex flex-col gap-4">
+                  <Field
+                    id="qe-stem"
+                    label="Stem"
+                    error={errors.stem}
+                    hint="The question learners read. We check for duplicates when you leave this field."
+                  >
+                    {(p) => (
+                      <TextArea
+                        {...p}
+                        rows={4}
+                        value={form.stem}
+                        maxLength={4000}
+                        onChange={(e) => update("stem", e.target.value)}
+                        onBlur={() => void checkDuplicate()}
+                      />
+                    )}
+                  </Field>
 
-              <fieldset
-                className="flex flex-col gap-2"
-                aria-describedby={
-                  cn(
-                    "qe-choices-hint",
-                    errors.choices && "qe-choices-error",
-                    errors.correct_key && "qe-correct-error",
-                  ) || undefined
-                }
-              >
-                <legend className="text-sm font-semibold">
-                  Choices and correct answer
-                </legend>
-                <p id="qe-choices-hint" className="text-xs text-ink-2">
-                  Fill the oval of the correct answer. {MIN_CHOICES} to{" "}
-                  {MAX_CHOICES} choices, lettered in order.
-                </p>
-                <ul className="flex flex-col gap-2">
-                  {form.choices.map((c, i) => {
-                    const checked = form.correct_key === c.key;
-                    const err = errors[`choices.${i}`];
-                    return (
-                      <li key={c.key} className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <label
-                            className={cn(
-                              "relative grid size-12 shrink-0 cursor-pointer place-items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary hover:bg-surface-2",
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name="qe-correct"
-                              value={c.key}
-                              checked={checked}
-                              onChange={() => update("correct_key", c.key)}
-                              className="sr-only"
-                            />
-                            <Oval size="lg" letter={c.key} filled={checked} />
-                            <span className="sr-only">
-                              Choice {c.key} is the correct answer
-                            </span>
-                          </label>
-                          <TextInput
-                            aria-label={`Choice ${c.key} text`}
-                            aria-invalid={err ? true : undefined}
-                            aria-describedby={
-                              err ? `qe-choice-${i}-error` : undefined
-                            }
-                            value={c.text}
-                            maxLength={500}
-                            onChange={(e) => {
-                              const next = form.choices.map((x, j) =>
-                                j === i ? { ...x, text: e.target.value } : x,
-                              );
-                              setForm((f) => ({ ...f, choices: next }));
-                              if (err)
-                                setErrors(
-                                  ({ [`choices.${i}`]: _d, ...rest }) => rest,
-                                );
-                            }}
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remove choice ${c.key}`}
-                            disabled={form.choices.length <= MIN_CHOICES}
-                            onClick={() =>
-                              setChoices(
-                                form.choices.filter((_, j) => j !== i),
-                                form.correct_key,
-                              )
-                            }
-                          >
-                            <Trash2 aria-hidden />
-                          </Button>
-                        </div>
-                        {err ? (
-                          <p
-                            id={`qe-choice-${i}-error`}
-                            className="pl-14 text-xs font-semibold text-danger"
-                          >
-                            {err}
-                          </p>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    variant="secondary"
-                    disabled={form.choices.length >= MAX_CHOICES}
-                    onClick={() =>
-                      setChoices(
-                        [
-                          ...form.choices,
-                          { key: CHOICE_KEYS[form.choices.length], text: "" },
-                        ],
-                        form.correct_key,
-                      )
+                  <fieldset
+                    className="flex flex-col gap-2"
+                    aria-describedby={
+                      cn(
+                        "qe-choices-hint",
+                        errors.choices && "qe-choices-error",
+                        errors.correct_key && "qe-correct-error",
+                      ) || undefined
                     }
                   >
-                    <Plus aria-hidden /> Add choice
-                  </Button>
-                  <span className="tnum text-xs text-ink-3">
-                    {form.choices.length} of {MAX_CHOICES} choices
-                  </span>
-                </div>
-                {errors.choices ? (
-                  <p
-                    id="qe-choices-error"
-                    className="text-xs font-semibold text-danger"
-                  >
-                    {errors.choices}
-                  </p>
-                ) : null}
-                {errors.correct_key ? (
-                  <p
-                    id="qe-correct-error"
-                    className="text-xs font-semibold text-danger"
-                  >
-                    {errors.correct_key}
-                  </p>
-                ) : null}
-              </fieldset>
+                    <legend className="text-sm font-semibold">
+                      Choices and correct answer
+                    </legend>
+                    <p id="qe-choices-hint" className="text-xs text-ink-2">
+                      Fill the oval of the correct answer. {MIN_CHOICES} to{" "}
+                      {MAX_CHOICES} choices, lettered in order.
+                    </p>
+                    <ul className="flex flex-col gap-2">
+                      {form.choices.map((c, i) => {
+                        const checked = form.correct_key === c.key;
+                        const err = errors[`choices.${i}`];
+                        return (
+                          <li key={c.key} className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <label
+                                className={cn(
+                                  "relative grid size-12 shrink-0 cursor-pointer place-items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary hover:bg-surface-2",
+                                )}
+                              >
+                                <input
+                                  type="radio"
+                                  name="qe-correct"
+                                  value={c.key}
+                                  checked={checked}
+                                  onChange={() => update("correct_key", c.key)}
+                                  className="sr-only"
+                                />
+                                <Oval
+                                  size="lg"
+                                  letter={c.key}
+                                  filled={checked}
+                                />
+                                <span className="sr-only">
+                                  Choice {c.key} is the correct answer
+                                </span>
+                              </label>
+                              <TextInput
+                                aria-label={`Choice ${c.key} text`}
+                                aria-invalid={err ? true : undefined}
+                                aria-describedby={
+                                  err ? `qe-choice-${i}-error` : undefined
+                                }
+                                value={c.text}
+                                maxLength={500}
+                                onChange={(e) => {
+                                  const next = form.choices.map((x, j) =>
+                                    j === i
+                                      ? { ...x, text: e.target.value }
+                                      : x,
+                                  );
+                                  setForm((f) => ({ ...f, choices: next }));
+                                  if (err)
+                                    setErrors(
+                                      ({ [`choices.${i}`]: _d, ...rest }) =>
+                                        rest,
+                                    );
+                                }}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove choice ${c.key}`}
+                                disabled={form.choices.length <= MIN_CHOICES}
+                                onClick={() =>
+                                  setChoices(
+                                    form.choices.filter((_, j) => j !== i),
+                                    form.correct_key,
+                                  )
+                                }
+                              >
+                                <Trash2 aria-hidden />
+                              </Button>
+                            </div>
+                            {err ? (
+                              <p
+                                id={`qe-choice-${i}-error`}
+                                className="pl-14 text-xs font-semibold text-danger"
+                              >
+                                {err}
+                              </p>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        variant="secondary"
+                        disabled={form.choices.length >= MAX_CHOICES}
+                        onClick={() =>
+                          setChoices(
+                            [
+                              ...form.choices,
+                              {
+                                key: CHOICE_KEYS[form.choices.length],
+                                text: "",
+                              },
+                            ],
+                            form.correct_key,
+                          )
+                        }
+                      >
+                        <Plus aria-hidden /> Add choice
+                      </Button>
+                      <span className="tnum text-xs text-ink-3">
+                        {form.choices.length} of {MAX_CHOICES} choices
+                      </span>
+                    </div>
+                    {errors.choices ? (
+                      <p
+                        id="qe-choices-error"
+                        className="text-xs font-semibold text-danger"
+                      >
+                        {errors.choices}
+                      </p>
+                    ) : null}
+                    {errors.correct_key ? (
+                      <p
+                        id="qe-correct-error"
+                        className="text-xs font-semibold text-danger"
+                      >
+                        {errors.correct_key}
+                      </p>
+                    ) : null}
+                  </fieldset>
 
-              <Field
-                id="qe-explanation"
-                label="Explanation"
-                optional
-                error={errors.explanation}
-                hint="Shown to learners after they answer, depending on the exam's feedback policy."
-              >
-                {(p) => (
-                  <TextArea
-                    {...p}
-                    rows={3}
-                    maxLength={4000}
-                    value={form.explanation}
-                    onChange={(e) => update("explanation", e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                id="qe-hint"
-                label="Hint"
-                optional
-                error={errors.hint}
-                hint="Only shown in Practice when hints are on."
-              >
-                {(p) => (
-                  <TextInput
-                    {...p}
-                    maxLength={1000}
-                    value={form.hint}
-                    onChange={(e) => update("hint", e.target.value)}
-                  />
-                )}
-              </Field>
-            </div>
+                  <Field
+                    id="qe-explanation"
+                    label="Explanation"
+                    optional
+                    error={errors.explanation}
+                    hint="Shown to learners after they answer, depending on the exam's feedback policy."
+                  >
+                    {(p) => (
+                      <TextArea
+                        {...p}
+                        rows={3}
+                        maxLength={4000}
+                        value={form.explanation}
+                        onChange={(e) => update("explanation", e.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    id="qe-hint"
+                    label="Hint"
+                    optional
+                    error={errors.hint}
+                    hint="Only shown in Practice when hints are on."
+                  >
+                    {(p) => (
+                      <TextInput
+                        {...p}
+                        maxLength={1000}
+                        value={form.hint}
+                        onChange={(e) => update("hint", e.target.value)}
+                      />
+                    )}
+                  </Field>
+                </div>
+              </TabsContent>
+            </Tabs>
           </Section>
 
           {matches.length ? (
             <p className="flex flex-wrap items-center gap-2 rounded-control border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
               <AlertTriangle aria-hidden className="size-4" />
               <span className="flex-1">Possible duplicate found.</span>
-              <Button
-                variant="secondary"
-                onClick={() => setDupOpen(true)}
-              >
+              <Button variant="secondary" onClick={() => setDupOpen(true)}>
                 View matches
               </Button>
             </p>
@@ -531,151 +762,157 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
             matches={matches}
           />
 
-          <Section aria-labelledby="qe-class">
-            <SectionHeader id="qe-class" title="Classification" />
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field id="qe-subject" label="Subject" error={errors.subject_id}>
-                {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={form.subject_id}
-                    onChange={(e) => {
-                      setForm((f) => ({
-                        ...f,
-                        subject_id: e.target.value,
-                        topic_id: "",
-                        competency_id: null,
-                      }));
-                      setErrors(({ subject_id: _s, ...rest }) => rest);
-                    }}
-                  >
-                    <option value="">Choose a subject</option>
-                    {subjects.data?.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
-              <Field
-                id="qe-topic"
-                label="Topic"
-                error={errors.topic_id}
-                hint={!form.subject_id ? "Choose a subject first" : undefined}
-              >
-                {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={form.topic_id}
-                    disabled={!form.subject_id}
-                    onChange={(e) => {
-                      setForm((f) => ({
-                        ...f,
-                        topic_id: e.target.value,
-                        competency_id: null,
-                      }));
-                      setErrors(({ topic_id: _t, ...rest }) => rest);
-                    }}
-                  >
-                    <option value="">Choose a topic</option>
-                    {topics.data?.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
-              <Field
-                id="qe-competency"
-                label="Competency"
-                optional
-                error={errors.competency_id}
-                hint={
-                  form.topic_id && competencies.data?.length === 0
-                    ? "This topic has no competencies yet."
-                    : undefined
-                }
-              >
-                {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={form.competency_id ?? ""}
-                    disabled={!form.topic_id || !competencies.data?.length}
-                    onChange={(e) =>
-                      update("competency_id", e.target.value || null)
-                    }
-                  >
-                    <option value="">No competency</option>
-                    {competencies.data?.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} · {c.description}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
-              <Field
-                id="qe-difficulty"
-                label="Difficulty"
-                error={errors.difficulty}
-              >
-                {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={form.difficulty}
-                    onChange={(e) =>
-                      update(
-                        "difficulty",
-                        e.target.value as QuestionForm["difficulty"],
-                      )
-                    }
-                  >
-                    {Object.entries(DIFFICULTY_LABEL).map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                )}
-              </Field>
-              <Field
-                id="qe-source"
-                label="Source or reference"
-                error={errors.source}
-                hint="Required to publish. Cite the textbook, curriculum guide or author."
-                className="md:col-span-2"
-              >
-                {(p) => (
-                  <TextInput
-                    {...p}
-                    maxLength={1000}
-                    value={form.source}
-                    onChange={(e) => update("source", e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                id="qe-tags"
-                label="Tags"
-                optional
-                error={errors.tags}
-                hint={`Up to ${MAX_TAGS} labels for search and filtering, each up to ${MAX_TAG_LENGTH} characters. Press Enter or type a comma to add.`}
-                className="md:col-span-2"
-              >
-                {(p) => (
-                  <TagInput
-                    id={p.id}
-                    describedBy={p["aria-describedby"]}
-                    invalid={p["aria-invalid"]}
-                    value={form.tags}
-                    onChange={(t) => update("tags", t)}
-                  />
-                )}
-              </Field>
-            </div>
-          </Section>
+          {mode === "form" ? (
+            <Section aria-labelledby="qe-class">
+              <SectionHeader id="qe-class" title="Classification" />
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field
+                  id="qe-subject"
+                  label="Subject"
+                  error={errors.subject_id}
+                >
+                  {(p) => (
+                    <NativeSelect
+                      {...p}
+                      value={form.subject_id}
+                      onChange={(e) => {
+                        setForm((f) => ({
+                          ...f,
+                          subject_id: e.target.value,
+                          topic_id: "",
+                          competency_id: null,
+                        }));
+                        setErrors(({ subject_id: _s, ...rest }) => rest);
+                      }}
+                    >
+                      <option value="">Choose a subject</option>
+                      {subjects.data?.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Field>
+                <Field
+                  id="qe-topic"
+                  label="Topic"
+                  error={errors.topic_id}
+                  hint={!form.subject_id ? "Choose a subject first" : undefined}
+                >
+                  {(p) => (
+                    <NativeSelect
+                      {...p}
+                      value={form.topic_id}
+                      disabled={!form.subject_id}
+                      onChange={(e) => {
+                        setForm((f) => ({
+                          ...f,
+                          topic_id: e.target.value,
+                          competency_id: null,
+                        }));
+                        setErrors(({ topic_id: _t, ...rest }) => rest);
+                      }}
+                    >
+                      <option value="">Choose a topic</option>
+                      {topics.data?.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Field>
+                <Field
+                  id="qe-competency"
+                  label="Competency"
+                  optional
+                  error={errors.competency_id}
+                  hint={
+                    form.topic_id && competencies.data?.length === 0
+                      ? "This topic has no competencies yet."
+                      : undefined
+                  }
+                >
+                  {(p) => (
+                    <NativeSelect
+                      {...p}
+                      value={form.competency_id ?? ""}
+                      disabled={!form.topic_id || !competencies.data?.length}
+                      onChange={(e) =>
+                        update("competency_id", e.target.value || null)
+                      }
+                    >
+                      <option value="">No competency</option>
+                      {competencies.data?.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code} · {c.description}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Field>
+                <Field
+                  id="qe-difficulty"
+                  label="Difficulty"
+                  error={errors.difficulty}
+                >
+                  {(p) => (
+                    <NativeSelect
+                      {...p}
+                      value={form.difficulty}
+                      onChange={(e) =>
+                        update(
+                          "difficulty",
+                          e.target.value as QuestionForm["difficulty"],
+                        )
+                      }
+                    >
+                      {Object.entries(DIFFICULTY_LABEL).map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </Field>
+                <Field
+                  id="qe-source"
+                  label="Source or reference"
+                  error={errors.source}
+                  hint="Required to publish. Cite the textbook, curriculum guide or author."
+                  className="md:col-span-2"
+                >
+                  {(p) => (
+                    <TextInput
+                      {...p}
+                      maxLength={1000}
+                      value={form.source}
+                      onChange={(e) => update("source", e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  id="qe-tags"
+                  label="Tags"
+                  optional
+                  error={errors.tags}
+                  hint={`Up to ${MAX_TAGS} labels for search and filtering, each up to ${MAX_TAG_LENGTH} characters. Press Enter or type a comma to add.`}
+                  className="md:col-span-2"
+                >
+                  {(p) => (
+                    <TagInput
+                      id={p.id}
+                      describedBy={p["aria-describedby"]}
+                      invalid={p["aria-invalid"]}
+                      value={form.tags}
+                      onChange={(t) => update("tags", t)}
+                    />
+                  )}
+                </Field>
+              </div>
+            </Section>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-20">
@@ -713,8 +950,16 @@ function QuestionEditor({ detail }: { detail?: AdminQuestionDetail }) {
                   <Archive aria-hidden /> Archive
                 </Button>
               ) : null}
-              {clientInvalid ? (
-                <FormError message="Fix the highlighted fields, then try again." />
+              {feedback.status === "error" && feedback.message ? (
+                <FormError message={feedback.message} />
+              ) : clientInvalid ? (
+                <FormError
+                  message={
+                    mode === "text"
+                      ? EDITOR_TEXT_COPY.fixListed
+                      : "Fix the highlighted fields, then try again."
+                  }
+                />
               ) : (
                 <MutationFeedback
                   status={feedback.status}

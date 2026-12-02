@@ -6,8 +6,9 @@ import { Content } from "@/shared/components/app-shell";
 import { MESSAGES, STATUS, TERMS } from "@/shared/content";
 import { num, xp } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
 import { Tile } from "@/shared/ui/kit";
-import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
+import { PageHeader, Section } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { StatusTag } from "@/shared/ui/status-tag";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
@@ -15,12 +16,25 @@ import { useProgressDetail } from "@/features/progress/api/progress";
 import { useRewards } from "../api/rewards";
 import { ProgressSummary, ProgressSummarySkeleton } from "./progress-summary";
 
-/** B16 Rewards: level and rank progress, the rank ladder and unlockable rewards. XP is recognition, not readiness. */
+/**
+ * B16 Rewards: level and streak up front; the rank ladder and unlockables are closed cards whose
+ * summary says where you stand. XP is recognition, not readiness.
+ */
 export function RewardsScreen() {
   const progress = useProgressDetail();
   const rewards = useRewards();
   const p = progress.data;
   const nextRank = p?.ranks.find((r) => !r.reached);
+  const ladderSummary = p
+    ? nextRank
+      ? `${p.rank.name} now · ${num(Math.max(0, nextRank.min_xp - p.total_xp))} XP to ${nextRank.name}`
+      : `${p.rank.name} · top rank reached`
+    : undefined;
+  const unlocked = rewards.data?.filter((r) => r.unlocked).length ?? 0;
+  const nextReward = rewards.data?.find((r) => !r.unlocked);
+  const rewardsSummary = rewards.data
+    ? `${unlocked} of ${rewards.data.length} unlocked${nextReward ? ` · next: ${nextReward.name}` : ""}`
+    : undefined;
 
   return (
     <Content>
@@ -42,12 +56,12 @@ export function RewardsScreen() {
             <ProgressSummarySkeleton />
           )}
 
-          <Section aria-labelledby="ranks-h" busy={progress.isPending}>
-            <SectionHeader
-              id="ranks-h"
-              title="Rank Ladder"
-              meta={p ? `${xp(p.total_xp)} total` : undefined}
-            />
+          <CollapsibleSection
+            title="Rank Ladder"
+            meta={p ? `${xp(p.total_xp)} total` : undefined}
+            summary={ladderSummary}
+            rememberKey="rewards.ladder"
+          >
             {p ? (
               <>
                 {nextRank ? (
@@ -93,16 +107,11 @@ export function RewardsScreen() {
             ) : (
               <SkeletonRows rows={5} />
             )}
-          </Section>
+          </CollapsibleSection>
         </div>
 
         <div className="flex flex-col gap-4 xl:gap-5">
-          <Section aria-labelledby="rewards-h" busy={rewards.isPending}>
-            <SectionHeader
-              id="rewards-h"
-              title="Unlockables"
-              meta={rewards.data ? `${rewards.data.filter((r) => r.unlocked).length} of ${rewards.data.length} unlocked` : undefined}
-            />
+          <CollapsibleSection title="Unlockables" summary={rewardsSummary} rememberKey="rewards.unlockables">
             {rewards.data ? (
               rewards.data.length ? (
                 <ul className="divide-y divide-line">
@@ -139,7 +148,7 @@ export function RewardsScreen() {
             ) : (
               <SkeletonRows rows={4} />
             )}
-          </Section>
+          </CollapsibleSection>
 
           <Section aria-label="More recognition" className="py-1">
             <ul className="divide-y divide-line">

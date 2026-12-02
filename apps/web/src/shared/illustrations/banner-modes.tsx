@@ -18,13 +18,13 @@ function Tile({ bg, blob, children, className }: { bg: string; blob: string; chi
 
 function Practice() {
   return (
-    <Tile bg="#dcfce7" blob="#bbf7d0">
-      <ellipse cx="60" cy="100" rx="38" ry="5" fill="#86efac" />
+    <Tile bg="#e6f0fd" blob="#b9d6fa">
+      <ellipse cx="60" cy="100" rx="38" ry="5" fill="#9cc4f7" />
       <path d="M22 46c13-7 26-7 38 2v48c-12-8-25-8-38-2V46Z" fill="#ffffff" />
-      <path d="M60 48c12-9 25-9 38-2v48c-13-6-26-6-38 2V48Z" fill="#f0fdf4" />
-      <path d="M60 48v48" stroke="#86efac" strokeWidth="2" />
-      <path d="M30 58c8-3 15-3 22 1M30 68c8-3 15-3 22 1M30 78c8-3 15-3 22 1" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M68 59c8-4 15-4 22-1M68 69c8-4 15-4 22-1" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M60 48c12-9 25-9 38-2v48c-13-6-26-6-38 2V48Z" fill="#eef5fe" />
+      <path d="M60 48v48" stroke="#9cc4f7" strokeWidth="2" />
+      <path d="M30 58c8-3 15-3 22 1M30 68c8-3 15-3 22 1M30 78c8-3 15-3 22 1" stroke="#3d8ef0" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M68 59c8-4 15-4 22-1M68 69c8-4 15-4 22-1" stroke="#3d8ef0" strokeWidth="2.5" strokeLinecap="round" />
       <g transform="rotate(-40 84 38)">
         <rect x="68" y="33" width="28" height="9" rx="2" fill="#fbbf24" />
         <rect x="64" y="33" width="6" height="9" rx="2" fill="#fb7185" />

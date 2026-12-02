@@ -25,7 +25,7 @@ import { cn } from "@/shared/lib/utils";
  * Fixed hex lives only inside this illustration; it reads the same in light and dark themes.
  */
 const PALETTE = [
-  { bg: "#dcfce7", blob: "#bbf7d0", ink: "#15803d" },
+  { bg: "#e6f0fd", blob: "#b9d6fa", ink: "#1f63d6" },
   { bg: "#fef3c7", blob: "#fde68a", ink: "#a16207" },
   { bg: "#e0f2fe", blob: "#bae6fd", ink: "#0369a1" },
   { bg: "#ffe4e6", blob: "#fecdd3", ink: "#be123c" },

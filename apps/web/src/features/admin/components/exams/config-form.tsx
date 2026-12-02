@@ -5,6 +5,7 @@ import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import type { ExamMode, FeedbackPolicy } from "@sulong/contracts";
 import { useSubjects, useTopics } from "@/features/admin/api/admin";
 import { Button } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { Field, NativeSelect, TextInput } from "@/shared/ui/field";
 import { Switch } from "@/shared/ui/switch";
 import { ATTEMPT_PERIOD_LABEL, DIFFICULTY_LABEL, FEEDBACK_LABEL, PRC_RULE_NOTE } from "@/shared/content";
@@ -156,10 +157,12 @@ export function PoolRulesEditor({
   const mismatch = rules.length > 0 && sum !== items;
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-sm text-ink-2">
-        Each rule draws that many published questions matching its subject, topic and difficulty. Without rules, the exam
-        draws from its subject (or the whole bank). Subject weighting is expressed through rule counts.
-      </p>
+      <Details label="How pool rules work" openLabel="Hide explanation">
+        <p className="text-sm text-ink-2">
+          Each rule draws that many published questions matching its subject, topic and difficulty. Without rules, the exam
+          draws from its subject (or the whole bank). Subject weighting is expressed through rule counts.
+        </p>
+      </Details>
       {rules.length ? (
         <ul className="divide-y divide-line">
           {rules.map((r, i) => (
@@ -216,6 +219,7 @@ export function ConfigFields({
   const set = <K extends keyof ConfigValues>(k: K, v: ConfigValues[K]) => onChange({ ...values, [k]: v });
   const timed = isTimed(mode);
   const id = (s: string) => `${idPrefix}-${s}`;
+  const advancedError = Boolean(errors.feedback_policy || errors.attempt_limit || errors.attempt_period);
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-3">
@@ -255,52 +259,62 @@ export function ConfigFields({
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-base font-bold">Delivery</legend>
-        <div className="flex flex-col divide-y divide-line">
-          <ToggleRow id={id("rq")} label="Randomize question order" checked={values.randomize_questions} onChange={(v) => set("randomize_questions", v)} />
-          <ToggleRow id={id("rc")} label="Randomize choice order" checked={values.randomize_choices} onChange={(v) => set("randomize_choices", v)} />
-          <ToggleRow
-            id={id("hints")}
-            label="Hints"
-            hint={mode === "practice" ? "Learners can reveal a question's hint." : "Usually Practice only."}
-            checked={values.hints_enabled}
-            onChange={(v) => set("hints_enabled", v)}
-          />
-        </div>
-        <Field id={id("feedback")} label="Feedback policy" hint="When learners see the correct answers." error={errors.feedback_policy} className="max-w-sm pt-2">
-          {(p) => (
-            <NativeSelect {...p} value={values.feedback_policy} onChange={(e) => set("feedback_policy", e.target.value as FeedbackPolicy)}>
-              {(Object.keys(FEEDBACK_LABEL) as FeedbackPolicy[]).map((f) => (
-                <option key={f} value={f}>
-                  {FEEDBACK_LABEL[f]}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </Field>
-      </fieldset>
+      {/* Delivery and attempt limits are set once and rarely revisited: one tap away, opened when they hold an error. */}
+      <Details
+        key={advancedError ? "more-error" : "more"}
+        defaultOpen={advancedError}
+        label="Delivery and attempt limit"
+        openLabel="Hide delivery and attempt limit"
+      >
+        <div className="flex flex-col gap-6 pt-2">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-base font-bold">Delivery</legend>
+            <div className="flex flex-col divide-y divide-line">
+              <ToggleRow id={id("rq")} label="Randomize question order" checked={values.randomize_questions} onChange={(v) => set("randomize_questions", v)} />
+              <ToggleRow id={id("rc")} label="Randomize choice order" checked={values.randomize_choices} onChange={(v) => set("randomize_choices", v)} />
+              <ToggleRow
+                id={id("hints")}
+                label="Hints"
+                hint={mode === "practice" ? "Learners can reveal a question's hint." : "Usually Practice only."}
+                checked={values.hints_enabled}
+                onChange={(v) => set("hints_enabled", v)}
+              />
+            </div>
+            <Field id={id("feedback")} label="Feedback policy" hint="When learners see the correct answers." error={errors.feedback_policy} className="max-w-sm pt-2">
+              {(p) => (
+                <NativeSelect {...p} value={values.feedback_policy} onChange={(e) => set("feedback_policy", e.target.value as FeedbackPolicy)}>
+                  {(Object.keys(FEEDBACK_LABEL) as FeedbackPolicy[]).map((f) => (
+                    <option key={f} value={f}>
+                      {FEEDBACK_LABEL[f]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </Field>
+          </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-base font-bold">Attempt limit</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id={id("limit")} label="Attempts allowed" optional hint="Leave both empty for unlimited." error={errors.attempt_limit}>
-            {(p) => <TextInput {...p} inputMode="numeric" value={values.attempt_limit} onChange={(e) => set("attempt_limit", e.target.value)} />}
-          </Field>
-          <Field id={id("period")} label="Period" optional error={errors.attempt_period}>
-            {(p) => (
-              <NativeSelect {...p} value={values.attempt_period} onChange={(e) => set("attempt_period", e.target.value as ConfigValues["attempt_period"])}>
-                <option value="">No limit</option>
-                {(Object.keys(ATTEMPT_PERIOD_LABEL) as (keyof typeof ATTEMPT_PERIOD_LABEL)[]).map((k) => (
-                  <option key={k} value={k}>
-                    {ATTEMPT_PERIOD_LABEL[k]}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
-          </Field>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-base font-bold">Attempt limit</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={id("limit")} label="Attempts allowed" optional hint="Leave both empty for unlimited." error={errors.attempt_limit}>
+                {(p) => <TextInput {...p} inputMode="numeric" value={values.attempt_limit} onChange={(e) => set("attempt_limit", e.target.value)} />}
+              </Field>
+              <Field id={id("period")} label="Period" optional error={errors.attempt_period}>
+                {(p) => (
+                  <NativeSelect {...p} value={values.attempt_period} onChange={(e) => set("attempt_period", e.target.value as ConfigValues["attempt_period"])}>
+                    <option value="">No limit</option>
+                    {(Object.keys(ATTEMPT_PERIOD_LABEL) as (keyof typeof ATTEMPT_PERIOD_LABEL)[]).map((k) => (
+                      <option key={k} value={k}>
+                        {ATTEMPT_PERIOD_LABEL[k]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
+              </Field>
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
+      </Details>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-base font-bold">Question pool</legend>

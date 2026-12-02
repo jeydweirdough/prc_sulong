@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { Criteria, CriteriaBody, CriteriaItem, CriteriaType, ExamMode } from "@sulong/contracts";
 import { useAdminMutation, useAdminQuery } from "@/features/admin/api/admin";
@@ -13,6 +13,9 @@ import {
   errorText,
   fieldErrors,
   thead,
+  PhoneMeta,
+  RowMenu,
+  wideCell,
 } from "@/features/admin/components/common";
 import { confirmLeave, useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { Button } from "@/shared/ui/button";
@@ -260,9 +263,9 @@ export function CriteriaScreen({ kind }: { kind: Kind }) {
             <TableCaption>{copy.title}: name, criteria, status and actions</TableCaption>
             <TableHeader className={thead}>
               <TableRow>
-                <TableHead scope="col" className="w-12">#</TableHead>
+                <TableHead scope="col" className={`w-12 ${wideCell}`}>#</TableHead>
                 <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">Criteria</TableHead>
+                <TableHead scope="col" className={wideCell}>Criteria</TableHead>
                 <TableHead scope="col">Status</TableHead>
                 <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
@@ -270,28 +273,29 @@ export function CriteriaScreen({ kind }: { kind: Kind }) {
             <TableBody>
               {items.map((it) => (
                 <TableRow key={it.id}>
-                  <TableCell className="text-ink-3">{it.sort_order}</TableCell>
+                  <TableCell className={`text-ink-3 ${wideCell}`}>{it.sort_order}</TableCell>
                   <TableHead scope="row" className="font-normal text-ink">
                     <span className="block font-semibold">{it.name}</span>
-                    <span className="block text-xs text-ink-3">{it.code}</span>
-                    {it.requirement ? <span className="block text-xs text-ink-2">{it.requirement}</span> : null}
+                    <span className="hidden text-xs text-ink-3 md:block">{it.code}</span>
+                    {it.requirement ? <span className="hidden text-xs text-ink-2 md:block">{it.requirement}</span> : null}
+                    <PhoneMeta>{criteriaSummary(it.criteria)}</PhoneMeta>
                   </TableHead>
-                  <TableCell>{criteriaSummary(it.criteria)}</TableCell>
+                  <TableCell className={wideCell}>{criteriaSummary(it.criteria)}</TableCell>
                   <TableCell>
                     {it.active ? <StatusTag tone="success">Active</StatusTag> : <StatusTag tone="neutral">Inactive</StatusTag>}
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap justify-end gap-1">
-                      <Button variant="ghost" onClick={() => toggle.mutate(it)} loading={toggle.isPending && toggle.variables?.id === it.id}>
-                        {it.active ? "Deactivate" : "Activate"}
-                        <span className="sr-only"> {it.name}</span>
-                      </Button>
+                    <div className="-my-1.5 flex justify-end">
                       <Button variant="ghost" size="icon" aria-label={`Edit ${it.name}`} onClick={() => { setNotice(null); setEditing(it); }}>
                         <Pencil aria-hidden />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Delete ${it.name}`} onClick={() => { del.reset(); setDeleting(it); }}>
-                        <Trash2 aria-hidden />
-                      </Button>
+                      <RowMenu
+                        name={it.name}
+                        actions={[
+                          { label: it.active ? "Deactivate" : "Activate", icon: Power, disabled: toggle.isPending, onSelect: () => toggle.mutate(it) },
+                          { label: `Delete ${copy.singular}`, icon: Trash2, tone: "danger", separated: true, onSelect: () => { del.reset(); setDeleting(it); } },
+                        ]}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>

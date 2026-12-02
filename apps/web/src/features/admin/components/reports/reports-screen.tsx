@@ -9,6 +9,7 @@ import { qk } from "@/shared/lib/query";
 import { calendarDate, num, pct } from "@/shared/lib/format";
 import { Field, NativeSelect, TextInput } from "@/shared/ui/field";
 import { ProgressBar } from "@/shared/ui/progress-bar";
+import { CollapsibleSection, Details } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton, SkeletonRows } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
@@ -24,15 +25,12 @@ const BarChartView = dynamic(() => import("@/features/admin/components/exams/sco
 /** A disclosure holding the accessible table version of a chart. */
 function DataTable({ caption, children }: { caption: string; children: React.ReactNode }) {
   return (
-    <details className="mt-2 group">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-[3px]">
-        Show data table
-      </summary>
+    <Details label="Show data table" openLabel="Hide data table" className="mt-2">
       <Table>
         <TableCaption>{caption}</TableCaption>
         {children}
       </Table>
-    </details>
+    </Details>
   );
 }
 
@@ -58,6 +56,19 @@ export function ReportsScreen() {
     return { attempts, avg: scoredCount ? weighted / scoredCount : null, activeDays, days: d.attempts_by_day.length };
   }, [d]);
 
+  const passSummary = d
+    ? d.pass_rate_by_mode
+        .filter((m) => m.attempts > 0)
+        .map((m) => `${MODE_LABEL[m.mode as ExamMode] ?? m.mode} ${pct((m.passed / m.attempts) * 100)}`)
+        .join(" · ") || "No graded attempts"
+    : undefined;
+  const weakest = d ? [...d.subject_accuracy].sort((a, b) => a.accuracy_pct - b.accuracy_pct)[0] : undefined;
+  const subjectSummary = d
+    ? weakest
+      ? `${d.subject_accuracy.length} subjects · lowest: ${weakest.subject} ${pct(weakest.accuracy_pct)}`
+      : "No answers in this period"
+    : undefined;
+
   return (
     <AdminPage
       title={ADMIN_TERMS.reports}
@@ -65,6 +76,7 @@ export function ReportsScreen() {
     >
       <FilterBar
         label="Report period and subject"
+        activeCount={[from, to, subjectId].filter(Boolean).length}
         onReset={from || to || subjectId ? () => (setFrom(""), setTo(""), setSubjectId("")) : undefined}
       >
         <Field id="rp-from" label="From" optional>
@@ -171,10 +183,13 @@ export function ReportsScreen() {
           </div>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Section aria-labelledby="rp-pass" className="p-0 md:p-0">
-              <div className="p-4 pb-0 md:p-5 md:pb-0">
-                <SectionHeader id="rp-pass" title="Pass rate by mode" meta="Graded modes only" />
-              </div>
+            <CollapsibleSection
+              title="Pass rate by mode"
+              meta="Graded modes only"
+              rememberKey="admin.reports.pass"
+              bodyClassName="px-0 pb-0 md:px-0 md:pb-0"
+              summary={passSummary}
+            >
               <Table>
                 <TableCaption>Passed attempts out of finished attempts, by exam mode</TableCaption>
                 <TableHeader className={thead}>
@@ -204,12 +219,14 @@ export function ReportsScreen() {
                   })}
                 </TableBody>
               </Table>
-            </Section>
+            </CollapsibleSection>
 
-            <Section aria-labelledby="rp-subjects" className="p-0 md:p-0">
-              <div className="p-4 pb-0 md:p-5 md:pb-0">
-                <SectionHeader id="rp-subjects" title="Subject accuracy" />
-              </div>
+            <CollapsibleSection
+              title="Subject accuracy"
+              rememberKey="admin.reports.subjects"
+              bodyClassName="px-0 pb-0 md:px-0 md:pb-0"
+              summary={subjectSummary}
+            >
               {d.subject_accuracy.length === 0 ? (
                 <div className="px-4 pb-4 md:px-5">
                   <EmptyState>No answers in this period.</EmptyState>
@@ -243,7 +260,7 @@ export function ReportsScreen() {
                   </TableBody>
                 </Table>
               )}
-            </Section>
+            </CollapsibleSection>
           </div>
         </>
       )}

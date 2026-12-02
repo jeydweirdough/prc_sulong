@@ -10,6 +10,7 @@ import { isApiError } from "@/shared/lib/api";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button } from "@/shared/ui/button";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
+import { ShowMore } from "@/shared/ui/disclosure";
 import { Tile } from "@/shared/ui/kit";
 import { RotateCcw } from "lucide-react";
 import { Skeleton, SkeletonRows } from "@/shared/ui/skeleton";
@@ -85,11 +86,16 @@ export function ReviewScreen() {
         ) : analytics.isError && !analytics.data ? (
           <ErrorState message={ERRORS.overviewSection("weak topics")} error={analytics.error} onRetry={() => void analytics.refetch()} />
         ) : weak.length ? (
-          <ul className="divide-y divide-line">
-            {weak.map((t) => (
-              <ReviewTopicItem key={t.topic} topic={t.topic} subject={t.subject} accuracyPct={t.accuracy_pct} count={t.answered} countNoun="answers" offline={!online} />
-            ))}
-          </ul>
+          <div className="flex flex-col">
+            <ShowMore
+              items={weak}
+              initial={3}
+              className="divide-y divide-line"
+              render={(t) => (
+                <ReviewTopicItem key={t.topic} topic={t.topic} subject={t.subject} accuracyPct={t.accuracy_pct} count={t.answered} countNoun="answers" offline={!online} />
+              )}
+            />
+          </div>
         ) : (
           <EmptyState>After your first exam, topics to strengthen will appear here.</EmptyState>
         )}

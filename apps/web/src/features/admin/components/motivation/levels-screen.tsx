@@ -3,10 +3,11 @@
 import * as React from "react";
 import type { LevelConfig } from "@sulong/contracts";
 import { useAdminMutation, useAdminQuery } from "@/features/admin/api/admin";
-import { AdminPage, MutationFeedback, TableFrame, fieldErrors, thead } from "@/features/admin/components/common";
+import { AdminPage, MutationFeedback, TableFrame, fieldErrors, thead, wideCell } from "@/features/admin/components/common";
 import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { levelPreview } from "@/features/admin/lib/levels";
 import { Button } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { Field, TextInput } from "@/shared/ui/field";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
@@ -64,9 +65,11 @@ function LevelsForm({ config }: { config: LevelConfig }) {
               <TextInput {...a} type="number" inputMode="decimal" min={0} max={500} step="0.5" value={growth} onChange={(e) => { touch(); setGrowth(e.target.value); }} />
             )}
           </Field>
-          <p className="text-xs text-ink-2">
-            XP for level n to n+1 = round(base × (1 + growth/100)<sup>n−1</sup>). Levels follow total XP, so a change re-levels every learner immediately; no XP is lost.
-          </p>
+          <Details label="How levels are calculated" openLabel="Hide formula">
+            <p className="text-xs text-ink-2">
+              XP for level n to n+1 = round(base × (1 + growth/100)<sup>n−1</sup>). Levels follow total XP, so a change re-levels every learner immediately; no XP is lost.
+            </p>
+          </Details>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="primary" loading={save.isPending} disabled={!dirty && !save.isPending}>
               Save levels
@@ -86,7 +89,7 @@ function LevelsForm({ config }: { config: LevelConfig }) {
                 <TableRow>
                   <TableHead scope="col">Level</TableHead>
                   <TableHead scope="col" className="text-right">Reached at total XP</TableHead>
-                  <TableHead scope="col" className="text-right">XP to next level</TableHead>
+                  <TableHead scope="col" className={`text-right ${wideCell}`}>XP to next level</TableHead>
                   <TableHead scope="col" className="text-right">Saved threshold</TableHead>
                 </TableRow>
               </TableHeader>
@@ -98,7 +101,7 @@ function LevelsForm({ config }: { config: LevelConfig }) {
                     <TableRow key={r.level}>
                       <TableHead scope="row" className="text-ink">Level {r.level}</TableHead>
                       <TableCell className="text-right font-semibold">{xp(r.threshold)}</TableCell>
-                      <TableCell className="text-right">{num(r.toNext)}</TableCell>
+                      <TableCell className={`text-right ${wideCell}`}>{num(r.toNext)}</TableCell>
                       <TableCell className="text-right text-ink-2">
                         {num(was)}
                         {diff !== 0 ? <span className="ml-1 text-xs">({diff > 0 ? "+" : "−"}{num(Math.abs(diff))})</span> : null}

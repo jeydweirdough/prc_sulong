@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Activity, Plus } from "lucide-react";
 import type { AdminExam, ContentStatus, ExamMode } from "@sulong/contracts";
 import { useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, ContentStatusTag, FilterBar, LoadMore, TableFrame, thead } from "@/features/admin/components/common";
+import { AdminPage, ContentStatusTag, FilterBar, LoadMore, PhoneMeta, TableFrame, thead, wideCell } from "@/features/admin/components/common";
 import { qk } from "@/shared/lib/query";
 import { durationLong, longDate, num } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -44,6 +44,7 @@ export function ExamListScreen() {
     >
       <FilterBar
         label="Filter exams"
+        activeCount={[mode, status].filter(Boolean).length}
         onReset={mode || status ? () => (setMode(""), setStatus("")) : undefined}
       >
         <Field id="ex-mode" label="Mode">
@@ -93,34 +94,37 @@ export function ExamListScreen() {
             <TableHeader className={thead}>
               <TableRow>
                 <TableHead scope="col">Title</TableHead>
-                <TableHead scope="col">Mode</TableHead>
-                <TableHead scope="col">Subject</TableHead>
+                <TableHead scope="col" className={wideCell}>Mode</TableHead>
+                <TableHead scope="col" className={wideCell}>Subject</TableHead>
                 <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col" className="text-right">Version</TableHead>
-                <TableHead scope="col" className="text-right">Items</TableHead>
-                <TableHead scope="col">Duration</TableHead>
-                <TableHead scope="col" className="text-right">Attempts</TableHead>
-                <TableHead scope="col">Updated</TableHead>
-                <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
+                <TableHead scope="col" className="hidden text-right xl:table-cell">Version</TableHead>
+                <TableHead scope="col" className="hidden text-right lg:table-cell">Items</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Duration</TableHead>
+                <TableHead scope="col" className={`text-right ${wideCell}`}>Attempts</TableHead>
+                <TableHead scope="col" className="hidden xl:table-cell">Updated</TableHead>
+                <TableHead scope="col" className={wideCell}><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.items.map((e) => (
                 <TableRow key={e.id}>
-                  <TableHead scope="row" className="min-w-56 font-semibold text-ink">
+                  <TableHead scope="row" className="font-semibold text-ink md:min-w-56">
                     <Link href={`/admin/exams/${e.id}`} className="link">
                       {e.title}
                     </Link>
+                    <PhoneMeta>
+                      {MODE_LABEL[e.mode] ?? e.mode} · {num(e.attempt_count)} attempts
+                    </PhoneMeta>
                   </TableHead>
-                  <TableCell className="whitespace-nowrap">{MODE_LABEL[e.mode] ?? e.mode}</TableCell>
-                  <TableCell>{e.subject_name ?? <span className="text-ink-3">Any</span>}</TableCell>
+                  <TableCell className={`whitespace-nowrap ${wideCell}`}>{MODE_LABEL[e.mode] ?? e.mode}</TableCell>
+                  <TableCell className={wideCell}>{e.subject_name ?? <span className="text-ink-3">Any</span>}</TableCell>
                   <TableCell><ContentStatusTag status={e.status} /></TableCell>
-                  <TableCell className="text-right">{e.config_version ?? "–"}</TableCell>
-                  <TableCell className="text-right">{e.item_count ?? "–"}</TableCell>
-                  <TableCell className="whitespace-nowrap">{e.current_config_id ? durationLong(e.duration_seconds) : "–"}</TableCell>
-                  <TableCell className="text-right">{num(e.attempt_count)}</TableCell>
-                  <TableCell className="whitespace-nowrap">{longDate(e.updated_at)}</TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="hidden text-right xl:table-cell">{e.config_version ?? "–"}</TableCell>
+                  <TableCell className="hidden text-right lg:table-cell">{e.item_count ?? "–"}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{e.current_config_id ? durationLong(e.duration_seconds) : "–"}</TableCell>
+                  <TableCell className={`text-right ${wideCell}`}>{num(e.attempt_count)}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap xl:table-cell">{longDate(e.updated_at)}</TableCell>
+                  <TableCell className={`whitespace-nowrap ${wideCell}`}>
                     <Link href={`/admin/exams/${e.id}/results`} className="link text-sm" aria-label={`Results for ${e.title}`}>
                       Results
                     </Link>

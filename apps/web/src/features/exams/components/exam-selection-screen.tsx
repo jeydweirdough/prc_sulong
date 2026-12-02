@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId } from "react";
-import { AlertCircle, Check, ChevronRight, Clock, GraduationCap, Medal, WifiOff } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, Clock, GraduationCap, WifiOff } from "lucide-react";
 import type { ExamMode, ExamModeSummary, FeedbackPolicy } from "@sulong/contracts";
 import { useOverview } from "@/features/overview/api/overview";
 import { boardButtonClass } from "@/features/overview/components/next-step-card";
@@ -57,11 +57,11 @@ function blockedReason(m: ExamModeSummary, online: boolean): { text: string; off
   return null;
 }
 
+/** One short line per card (timing and feedback). XP, hints and attempts live on the mode's own pages and the desktop comparison. */
 function facts(m: ExamModeSummary) {
   return [
     { icon: Clock, text: m.timing_label ?? NOT_SET },
     { icon: Check, text: FEEDBACK_SHORT[POLICY[m.mode]] },
-    { icon: Medal, text: m.xp_label ?? NOT_SET },
   ];
 }
 
@@ -267,7 +267,7 @@ export function ExamSelectionScreen() {
               {track}
             </span>
             <Link
-              href="/profile/settings"
+              href="/profile/settings#track"
               className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-primary underline underline-offset-[3px]"
               aria-label="Change your track"
             >

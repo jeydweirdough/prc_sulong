@@ -4,25 +4,29 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquareText, Medal, RotateCcw, Timer, ListChecks, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import { useStartExam } from "@/features/examination/api/attempts";
-import { ACTIONS, ERRORS, FEEDBACK_LABEL, MESSAGES, MODE_LABEL, REASONS, TERMS } from "@/shared/content";
+import { ACTIONS, ERRORS, FEEDBACK_LABEL, LEARNER_DISCLOSURE, MESSAGES, MODE_LABEL, REASONS, TERMS } from "@/shared/content";
 import { isApiError } from "@/shared/lib/api";
 import { useOnline } from "@/shared/lib/connectivity";
 import { durationLong } from "@/shared/lib/format";
 import { SubjectThumb } from "@/shared/illustrations/subject-thumb";
 import { BannerMode } from "@/shared/illustrations/banner-modes";
 import { Button } from "@/shared/ui/button";
+import { CollapsibleSection, Details } from "@/shared/ui/disclosure";
 import { FormError } from "@/shared/ui/field";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ErrorState } from "@/shared/ui/states";
 import { useExam } from "../api/exams";
 import { attemptsLine } from "./exam-facts";
 import { needsConnection } from "./subject-selection-screen";
-import { SectionHead } from "@/shared/ui/kit";
 
 const wrapCls =
   "mx-auto flex w-full max-w-[640px] flex-col gap-5 px-4 pt-4 pb-6 md:max-w-[720px] md:px-6 md:pt-6 md:pb-8 xl:max-w-[760px] xl:px-8 xl:pt-8";
 
-/** B04 Exam Overview. Every rule shown comes from the API; nothing here is a hardcoded exam rule. */
+/**
+ * B04 Exam Overview. Three headline facts and the Start bar are always visible; the remaining facts sit
+ * behind "More details" and the rules in a card (open for Mock Board Exams, where they matter most).
+ * Every rule shown comes from the API; nothing here is a hardcoded exam rule.
+ */
 export function ExamOverviewScreen({ examId }: { examId: string }) {
   const router = useRouter();
   const online = useOnline();
@@ -138,21 +142,26 @@ export function ExamOverviewScreen({ examId }: { examId: string }) {
             </div>
           ))}
         </dl>
-        <dl className="card mt-2.5 divide-y divide-line px-3.5">
-          {more.map(({ icon: Icon, label, value }) => (
-            <div key={label} className="flex min-h-12 items-center gap-3 py-2.5">
-              <dt className="flex w-28 shrink-0 items-center gap-3 text-sm text-ink-3">
-                <Icon aria-hidden className="size-[18px] shrink-0" />
-                {label}
-              </dt>
-              <dd className="min-w-0 flex-1 text-sm font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Details label={LEARNER_DISCLOSURE.moreDetails} openLabel={LEARNER_DISCLOSURE.lessDetails} className="mt-2">
+          <dl className="card divide-y divide-line px-3.5">
+            {more.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="flex min-h-12 items-center gap-3 py-2.5">
+                <dt className="flex w-28 shrink-0 items-center gap-3 text-sm text-ink-3">
+                  <Icon aria-hidden className="size-[18px] shrink-0" />
+                  {label}
+                </dt>
+                <dd className="min-w-0 flex-1 text-sm font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Details>
       </section>
 
-      <section aria-labelledby="rules-h" className="card p-4">
-        <SectionHead id="rules-h" title="Rules" className="-mt-1.5 mb-1" />
+      <CollapsibleSection
+        title={LEARNER_DISCLOSURE.examRules}
+        summary={LEARNER_DISCLOSURE.rulesSummary(exam.rules.length)}
+        defaultOpen={isMock}
+      >
         {exam.rules.length ? (
           <ol className="flex flex-col gap-2.5">
             {exam.rules.map((r, i) => (
@@ -168,7 +177,7 @@ export function ExamOverviewScreen({ examId }: { examId: string }) {
           <p className="text-sm text-ink-2">This exam has no extra rules.</p>
         )}
         {exam.weighting_note ? <p className="mt-3 text-sm text-ink-2">{exam.weighting_note}</p> : null}
-      </section>
+      </CollapsibleSection>
 
       {/* Sticky start bar: sits above the bottom navigation on phones, at the viewport bottom from md. */}
       <div className="sticky bottom-[calc(68px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-auto flex flex-col gap-2 border-t border-line bg-surface/95 px-4 pt-3 pb-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6 xl:mx-0 xl:border-x xl:px-5">

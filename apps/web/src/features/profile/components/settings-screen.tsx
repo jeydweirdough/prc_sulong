@@ -1,11 +1,24 @@
 "use client";
 
 import * as React from "react";
-import { ACCOUNT, INDEPENDENCE_STATEMENT, MESSAGES, PRODUCT_NAME, REASONS, SAVE_STATUS, TAGLINE, TERMS } from "@/shared/content";
+import {
+  ACCOUNT,
+  GOAL_SIZE_LABEL,
+  INDEPENDENCE_STATEMENT,
+  LEVEL_LABEL,
+  MESSAGES,
+  PRODUCT_NAME,
+  READINESS_DISCLAIMER,
+  REASONS,
+  SAVE_STATUS,
+  TAGLINE,
+  TERMS,
+} from "@/shared/content";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button } from "@/shared/ui/button";
 import { FormError } from "@/shared/ui/field";
-import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
+import { PageHeader } from "@/shared/ui/section";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ErrorState, SuccessNote } from "@/shared/ui/states";
 import { Switch } from "@/shared/ui/switch";
@@ -30,30 +43,37 @@ function applyThemeToDocument(t: Theme) {
   }
 }
 
-function ThemeSetting() {
+const THEME_LABEL: Record<Theme, string> = { system: "Match device", light: "Light", dark: "Dark" };
+
+/** The saved theme override (or "system"), read once after mount. */
+function useTheme() {
   const [theme, setTheme] = React.useState<Theme>("system");
   React.useEffect(() => {
     const t = localStorage.getItem("sulong-theme");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from storage after mount
     if (t === "light" || t === "dark") setTheme(t);
   }, []);
-  const apply = (t: Theme) => {
+  const apply = React.useCallback((t: Theme) => {
     setTheme(t);
     applyThemeToDocument(t);
-  };
+  }, []);
+  return [theme, apply] as const;
+}
+
+function ThemeSetting({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="label mb-1.5">Theme</legend>
+      <legend className="sr-only">Theme</legend>
       <div className="flex flex-wrap">
         {(["system", "light", "dark"] as Theme[]).map((t) => (
           <Button
             key={t}
             variant={theme === t ? "primary" : "secondary"}
             aria-pressed={theme === t}
-            onClick={() => apply(t)}
+            onClick={() => onChange(t)}
             className="flex-1 [&+&]:-ml-px md:flex-none"
           >
-            {t === "system" ? "Match device" : t === "light" ? "Light" : "Dark"}
+            {THEME_LABEL[t]}
           </Button>
         ))}
       </div>
@@ -61,7 +81,10 @@ function ThemeSetting() {
   );
 }
 
-/** B21 Settings: track change, leaderboard opt-in, password, theme and About (independence statement). */
+/**
+ * B21 Settings: one closed card per group (Track & daily goal, Leaderboard, Theme, Password, About).
+ * Each closed card says its current value, so the page reads as a short list and opens one group at a time.
+ */
 export function SettingsScreen() {
   const online = useOnline();
   const profile = useProfile();
@@ -72,6 +95,26 @@ export function SettingsScreen() {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
   const p = profile.data;
+  const [theme, setTheme] = useTheme();
+  // Links that come here to change the track (Calendar "Set Exam Date", "Change track") use #track.
+  const [trackTargeted, setTrackTargeted] = React.useState(false);
+  React.useEffect(() => {
+    const check = () => {
+      if (window.location.hash === "#track") setTrackTargeted(true);
+    };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, []);
+  const trackSummary = p
+    ? [
+        p.level ? LEVEL_LABEL[p.level] : "Level not set",
+        p.specialization?.name,
+        `${GOAL_SIZE_LABEL[p.daily_goal_size]} daily goal`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
 
   React.useEffect(() => {
     if (p && !values)
@@ -114,8 +157,13 @@ export function SettingsScreen() {
     <Content wide={false}>
       <PageHeader title={TERMS.settings} />
 
-      <Section aria-labelledby="track-h" busy={profile.isPending}>
-        <SectionHeader id="track-h" title="Track" />
+      <CollapsibleSection
+        key={trackTargeted ? "track-open" : "track"}
+        title="Track & daily goal"
+        summary={trackSummary}
+        defaultOpen={trackTargeted}
+        className="scroll-mt-20"
+      >
         {profile.isPending || (p && !values) ? (
           <Skeleton className="h-40" />
         ) : !p || !values ? (
@@ -144,10 +192,9 @@ export function SettingsScreen() {
             </div>
           </form>
         )}
-      </Section>
+      </CollapsibleSection>
 
-      <Section aria-labelledby="lb-h">
-        <SectionHeader id="lb-h" title={TERMS.leaderboard} />
+      <CollapsibleSection title={TERMS.leaderboard} summary={p ? (p.leaderboard_opt_in ? "On: you're listed" : "Off") : undefined} rememberKey="settings.leaderboard">
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <label htmlFor="lb-switch" className="font-semibold">
@@ -166,26 +213,23 @@ export function SettingsScreen() {
           />
           <span className="label w-8 text-ink">{p?.leaderboard_opt_in ? "On" : "Off"}</span>
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section aria-labelledby="password-h">
-        <SectionHeader id="password-h" title={ACCOUNT.changePasswordTitle} />
+      <CollapsibleSection title="Theme" summary={THEME_LABEL[theme]} rememberKey="settings.theme">
+        <ThemeSetting theme={theme} onChange={setTheme} />
+      </CollapsibleSection>
+
+      <CollapsibleSection title={ACCOUNT.changePasswordTitle} summary="Signs you out on your other devices">
         <ChangePasswordForm idPrefix="settings-pw" />
-      </Section>
+      </CollapsibleSection>
 
-      <Section aria-labelledby="look-h">
-        <SectionHeader id="look-h" title="Display" />
-        <ThemeSetting />
-      </Section>
-
-      <Section aria-labelledby="about-h">
-        <SectionHeader id="about-h" title="About" />
+      <CollapsibleSection title="About" summary={`${PRODUCT_NAME}. ${TAGLINE}`}>
         <p className="font-semibold">
           {PRODUCT_NAME}. {TAGLINE}
         </p>
         <p className="mt-1 text-sm text-ink-2">{INDEPENDENCE_STATEMENT}</p>
-        <p className="mt-1 text-sm text-ink-2">Readiness is an estimate, not a prediction of your LET result.</p>
-      </Section>
+        <p className="mt-1 text-sm text-ink-2">{READINESS_DISCLAIMER}</p>
+      </CollapsibleSection>
     </Content>
   );
 }

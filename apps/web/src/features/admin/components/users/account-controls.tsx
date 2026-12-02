@@ -12,6 +12,7 @@ import { PASSWORD_MIN, newPasswordField, passwordsMatch } from "@/features/auth/
 import { ACCOUNT, ADMIN_ACCOUNT_CONTROLS as COPY } from "@/shared/content";
 import { qk } from "@/shared/lib/query";
 import { Button } from "@/shared/ui/button";
+import { MoreActions } from "@/shared/ui/disclosure";
 import { Field } from "@/shared/ui/field";
 import { PasswordInput } from "@/shared/ui/password-input";
 import { Section, SectionHeader } from "@/shared/ui/section";
@@ -110,24 +111,25 @@ export function AccountControlsSection({ user }: { user: AdminUser }) {
   return (
     <Section aria-labelledby="ud-controls">
       <SectionHeader id="ud-controls" title={COPY.title} />
-      <div className="flex flex-col gap-2">
-        {controls
-          .filter((c) => c.show)
-          .map((c) => {
-            const Icon = c.icon;
-            return (
-              <Button
-                key={c.id}
-                variant={c.id === "signout" ? "destructive" : "secondary"}
-                className="justify-start"
-                disabled={anyPending}
-                onClick={() => start(c.id)}
-              >
-                <Icon aria-hidden />
-                {c.label}
-              </Button>
-            );
-          })}
+      {/* One everyday action stays visible; the rarer and destructive ones sit in the ⋮ menu. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" disabled={anyPending} onClick={() => start("password")}>
+          <KeyRound aria-hidden />
+          {COPY.setPassword}
+        </Button>
+        <MoreActions
+          label={`More account actions for ${user.display_name}`}
+          actions={controls
+            .filter((c) => c.show && c.id !== "password")
+            .map((c) => ({
+              label: c.label,
+              icon: c.icon,
+              disabled: anyPending,
+              tone: c.id === "signout" ? ("danger" as const) : ("default" as const),
+              separated: c.id === "signout",
+              onSelect: () => start(c.id),
+            }))}
+        />
       </div>
       <MutationFeedback
         className="mt-3"

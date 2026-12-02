@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { IMPORT_COLUMNS, parseCsv } from "./csv-template";
-import { AI_IMPORT_PROMPT, buildAiPrompt, isReady, parseQuestionText, TEXT_FORMAT_EXAMPLE, toCsv } from "./question-text-format";
+import type { QuestionForm } from "./question-schema";
+import {
+  AI_IMPORT_PROMPT,
+  AI_SINGLE_PROMPT,
+  applyParsedToForm,
+  buildAiPrompt,
+  formToTextInput,
+  isReady,
+  parseQuestionText,
+  parseSingleQuestion,
+  questionToText,
+  SINGLE_TEXT_EXAMPLE,
+  TEXT_FORMAT_EXAMPLE,
+  toCsv,
+} from "./question-text-format";
 
 const col = (name: (typeof IMPORT_COLUMNS)[number]) => IMPORT_COLUMNS.indexOf(name);
 
@@ -159,5 +173,189 @@ Tags: grammar; usage, apostrophes`);
     expect(p).toContain("GENED (General Education)");
     expect(p).toContain("- gened-math (Mathematics)");
     expect(AI_IMPORT_PROMPT).toMatch(/no code fences/i);
+  });
+
+  it("uses the single-question prompt as the base when asked", () => {
+    expect(buildAiPrompt([], AI_SINGLE_PROMPT)).toBe(AI_SINGLE_PROMPT);
+    const p = buildAiPrompt([{ code: "GENED", name: "General Education", topics: [] }], AI_SINGLE_PROMPT);
+    expect(p.startsWith(AI_SINGLE_PROMPT)).toBe(true);
+    expect(p).toContain("GENED (General Education)");
+  });
+
+  it("keeps paragraphs in bracketed stems and explanations", () => {
+    const { questions, issues } = parseQuestionText(`[subject: G] [topic: t] [difficulty: easy]
+[q1] [ First paragraph.
+
+Second paragraph? ]
+[ A: a ] [correct]
+[ B: b ]
+Explanation: One.
+
+Two.`);
+    expect(issues).toEqual([]);
+    expect(questions[0].stem).toBe("First paragraph.\n\nSecond paragraph?");
+    expect(questions[0].explanation).toBe("One.\n\nTwo.");
+  });
+
+  it("reports [competency] as unused in the import, but reads it for the editor", () => {
+    const text = "[subject: G] [topic: t] [difficulty: easy] [competency: C-1.2]\n[q1] [ x ]\n[ A: a ] [correct]\n[ B: b ]";
+    const imp = parseQuestionText(text);
+    expect(imp.issues.some((i) => /"competency" is not used/.test(i.message))).toBe(true);
+    expect(imp.questions[0].competency_code).toBe("");
+    const ed = parseQuestionText(text, { competency: true });
+    expect(ed.issues).toEqual([]);
+    expect(ed.questions[0].competency_code).toBe("C-1.2");
+  });
+});
+
+describe("single question (Question Editor text mode)", () => {
+  const full = {
+    subject_code: "GENED",
+    topic_code: "gened-english",
+    competency_code: "EN-1",
+    difficulty: "hard",
+    stem: "Read the passage.\n\nWhich word is a noun?",
+    choices: [
+      { key: "A", text: "quickly" },
+      { key: "B", text: "happiness, joy" },
+      { key: "C", text: "beautiful [adj]" },
+    ],
+    correct_key: "B",
+    explanation: "Happiness names a feeling.\nSo it is a noun.\n\nSecond paragraph.",
+    hint: "A noun names a thing.",
+    source: "Textbook p. 12",
+    tags: ["grammar", "parts of speech"],
+  };
+
+  it("parses the format-help example with no issues", () => {
+    const r = parseSingleQuestion(SINGLE_TEXT_EXAMPLE);
+    expect(r.issues).toEqual([]);
+    expect(r.question?.correct_key).toBe("B");
+  });
+
+  it("round-trips through text", () => {
+    const text = questionToText(full);
+    const r = parseSingleQuestion(text);
+    expect(r.issues).toEqual([]);
+    expect(r.blocking).toBe(false);
+    expect(r.question).toMatchObject({ ...full, choices: full.choices, tags: full.tags });
+    // Writing it again gives the same text.
+    expect(questionToText(r.question!)).toBe(text);
+  });
+
+  it("writes the expected format and leaves out empty fields", () => {
+    const text = questionToText({ ...full, competency_code: "", explanation: "", hint: "", source: "", tags: [], subject_code: "" });
+    expect(text).toBe(
+      "[topic: gened-english] [difficulty: hard]\n[q1] [ Read the passage.\n\nWhich word is a noun? ]\n[ A: quickly ]\n[ B: happiness, joy ] [correct_answer]\n[ C: beautiful [adj] ]\n",
+    );
+  });
+
+  it("round-trips a blank new question without blocking", () => {
+    const blank = {
+      subject_code: "",
+      topic_code: "",
+      difficulty: "medium",
+      stem: "",
+      choices: ["A", "B", "C", "D"].map((key) => ({ key, text: "" })),
+      correct_key: "",
+      explanation: "",
+      hint: "",
+      source: "",
+      tags: [],
+    };
+    const r = parseSingleQuestion(questionToText(blank));
+    expect(r.blocking).toBe(false);
+    expect(r.issues.length).toBeGreaterThan(0);
+    expect(r.issues.every((i) => i.soft)).toBe(true);
+    expect(r.question?.choices).toHaveLength(4);
+    expect(r.question?.stem).toBe("");
+  });
+
+  it("blocks on no question, several questions, or unreadable lines", () => {
+    expect(parseSingleQuestion("").blocking).toBe(true);
+    expect(parseSingleQuestion("").question).toBeNull();
+    const two = parseSingleQuestion(`${questionToText(full)}\n${questionToText(full)}`);
+    expect(two.blocking).toBe(true);
+    expect(two.question?.stem).toBe(full.stem);
+    expect(two.issues.some((i) => /Only one question/.test(i.message))).toBe(true);
+    const odd = parseSingleQuestion(`${questionToText(full)}something odd`);
+    expect(odd.blocking).toBe(true);
+    expect(odd.issues.find((i) => !i.soft)?.line).toBe(15);
+  });
+
+  describe("form mapping", () => {
+    const cat = {
+      subjects: [
+        { id: "s1", code: "GENED" },
+        { id: "s2", code: "PROFED" },
+      ],
+      topics: [
+        { id: "t1", subject_id: "s1", code: "gened-english" },
+        { id: "t2", subject_id: "s2", code: "profed-child" },
+      ],
+      competencies: [{ id: "c1", topic_id: "t1", code: "EN-1" }],
+    };
+    const form: QuestionForm = {
+      subject_id: "s2",
+      topic_id: "t2",
+      competency_id: null,
+      difficulty: "medium",
+      stem: "old",
+      choices: [],
+      correct_key: "",
+      explanation: "",
+      hint: "",
+      source: "",
+      tags: [],
+    };
+
+    it("turns codes into ids and back", () => {
+      const text = questionToText(full);
+      const q = parseSingleQuestion(text).question!;
+      const r = applyParsedToForm(form, q, cat, text);
+      expect(r.issues).toEqual([]);
+      expect(r.form).toEqual({
+        subject_id: "s1",
+        topic_id: "t1",
+        competency_id: "c1",
+        difficulty: "hard",
+        stem: full.stem,
+        choices: full.choices,
+        correct_key: "B",
+        explanation: full.explanation,
+        hint: full.hint,
+        source: full.source,
+        tags: full.tags,
+      });
+      expect(questionToText(formToTextInput(r.form, cat))).toBe(text);
+    });
+
+    it("leaves fields unchanged for unknown codes and reports the line", () => {
+      const text = "[difficulty: easy]\n[subject: NOPE]\n[topic: nope]\n[q1] [ x ]\n[ A: a ] [correct]\n[ B: b ]";
+      const q = parseSingleQuestion(text).question!;
+      const r = applyParsedToForm(form, q, cat, text);
+      expect(r.form.subject_id).toBe("s2");
+      expect(r.form.topic_id).toBe("t2");
+      expect(r.issues.map((i) => [i.line, /Unknown (subject|topic) code/.test(i.message)])).toEqual([
+        [2, true],
+        [3, true],
+      ]);
+    });
+
+    it("clears codes that were removed and keeps a valid difficulty only", () => {
+      const text = "[difficulty: tricky]\n[q1] [ x ]\n[ A: a ] [correct]\n[ B: b ]";
+      const q = parseSingleQuestion(text).question!;
+      const r = applyParsedToForm(form, q, cat, text);
+      expect(r.form).toMatchObject({ subject_id: "", topic_id: "", competency_id: null, difficulty: "medium" });
+    });
+
+    it("waits for competencies to load before reporting an unknown one", () => {
+      const text = "[subject: GENED] [topic: gened-english] [difficulty: easy] [competency: EN-9]\n[q1] [ x ]\n[ A: a ] [correct]\n[ B: b ]";
+      const q = parseSingleQuestion(text).question!;
+      expect(applyParsedToForm(form, q, { ...cat, competencies: undefined }, text).issues).toEqual([]);
+      const r = applyParsedToForm(form, q, cat, text);
+      expect(r.form.competency_id).toBeNull();
+      expect(r.issues[0]).toMatchObject({ line: 1, message: expect.stringMatching(/Unknown competency code "EN-9"/) });
+    });
   });
 });

@@ -11,6 +11,7 @@ import { API_BASE, ApiError, api, parseErrorBody } from "@/shared/lib/api";
 import { qk } from "@/shared/lib/query";
 import { Button } from "@/shared/ui/button";
 import { Checkbox, FormError } from "@/shared/ui/field";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { EmptyState } from "@/shared/ui/states";
 import { StatusTag, type Tone } from "@/shared/ui/status-tag";
@@ -319,8 +320,12 @@ export function QuestionImportScreen() {
               {results}
             </div>
 
-            <Section aria-labelledby="imp-columns" className="xl:sticky xl:top-20">
-              <SectionHeader id="imp-columns" title="Expected columns" />
+            <CollapsibleSection
+              className="self-start xl:sticky xl:top-20"
+              title="Expected columns"
+              summary="Column names, order and which are required"
+              rememberKey="admin.import.columns"
+            >
               <p className="mb-2 text-sm text-ink-2">
                 In this order. Column names are not case-sensitive. Up to six choices (choice_a to choice_f); tags are separated by semicolons.
               </p>
@@ -344,7 +349,7 @@ export function QuestionImportScreen() {
                   ))}
                 </TableBody>
               </Table>
-            </Section>
+            </CollapsibleSection>
           </div>
         </TabsContent>
 

@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { AuditLogEntry } from "@sulong/contracts";
 import { useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, FilterBar, LoadMore, TableFrame, errorText, thead, useDebounced } from "@/features/admin/components/common";
+import { AdminPage, FilterBar, LoadMore, PhoneMeta, StatList, TableFrame, errorText, thead, useDebounced, wideCell } from "@/features/admin/components/common";
 import { Field, FormError, NativeSelect, TextInput } from "@/shared/ui/field";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
@@ -42,6 +42,7 @@ function time(iso: string) {
 function EntryRows({ e }: { e: AuditLogEntry }) {
   const [open, setOpen] = React.useState(false);
   const panelId = `audit-${e.id}`;
+  const area = ENTITY_TYPES.find(([k]) => k === e.entity_type)?.[1] ?? e.entity_type;
   return (
     <>
       <TableRow>
@@ -62,13 +63,16 @@ function EntryRows({ e }: { e: AuditLogEntry }) {
           <span className="block text-xs text-ink-3">{time(e.created_at)}</span>
         </TableCell>
         <TableHead scope="row" className="font-normal text-ink">
-          <code className="text-sm font-semibold">{e.action}</code>
+          <code className="text-sm font-semibold break-all md:break-normal">{e.action}</code>
+          <PhoneMeta className="break-all">
+            {area} · {e.actor_email ?? "System"}
+          </PhoneMeta>
         </TableHead>
-        <TableCell>
-          <span className="block">{ENTITY_TYPES.find(([k]) => k === e.entity_type)?.[1] ?? e.entity_type}</span>
+        <TableCell className={wideCell}>
+          <span className="block">{area}</span>
           {e.entity_id ? <code className="block max-w-[22ch] truncate text-xs text-ink-3" title={e.entity_id}>{e.entity_id}</code> : null}
         </TableCell>
-        <TableCell>
+        <TableCell className={wideCell}>
           <span className="block break-all">{e.actor_email ?? "System"}</span>
           {e.ip ? <span className="block text-xs text-ink-3">{e.ip}</span> : null}
         </TableCell>
@@ -76,6 +80,16 @@ function EntryRows({ e }: { e: AuditLogEntry }) {
       {open ? (
         <TableRow className="border-t-0">
           <TableCell colSpan={5} id={panelId} className="bg-surface-2 pt-0">
+            {/* Phones hide the Area and By columns; the expanded row carries them. */}
+            <StatList
+              className="mb-2 md:hidden"
+              items={[
+                { label: "Area", value: area },
+                ...(e.entity_id ? [{ label: "Record", value: <code className="text-xs break-all">{e.entity_id}</code> }] : []),
+                { label: "By", value: <span className="break-all">{e.actor_email ?? "System"}</span> },
+                ...(e.ip ? [{ label: "IP", value: e.ip }] : []),
+              ]}
+            />
             <JsonDiff before={e.before} after={e.after} caption={`Before and after values for ${e.action}`} />
             {e.request_id ? <p className="mt-2 text-xs text-ink-3">Request {e.request_id}</p> : null}
           </TableCell>
@@ -112,18 +126,21 @@ export function AuditLogsScreen() {
     <AdminPage title={ADMIN_TERMS.auditLogs} description="Every admin change is recorded with who made it, when, and the values before and after. Dates are Philippine time.">
       <FilterBar
         label="Filter audit logs"
+        activeCount={[actor, action, from, to].filter(Boolean).length}
+        primary={
+          <Field id="audit-entity" label="Area">
+            {(a) => (
+              <NativeSelect {...a} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
+                <option value="">All areas</option>
+                {ENTITY_TYPES.map(([k, l]) => (
+                  <option key={k} value={k}>{l}</option>
+                ))}
+              </NativeSelect>
+            )}
+          </Field>
+        }
         onReset={any ? () => { setEntityType(""); setActor(""); setAction(""); setFrom(""); setTo(""); } : undefined}
       >
-        <Field id="audit-entity" label="Area">
-          {(a) => (
-            <NativeSelect {...a} value={entityType} onChange={(e) => setEntityType(e.target.value)}>
-              <option value="">All areas</option>
-              {ENTITY_TYPES.map(([k, l]) => (
-                <option key={k} value={k}>{l}</option>
-              ))}
-            </NativeSelect>
-          )}
-        </Field>
         <Field id="audit-action" label="Action" optional hint="Exact name, e.g. xp_config.update">
           {(a) => (
             <>
@@ -170,8 +187,8 @@ export function AuditLogsScreen() {
                 <TableHead scope="col"><span className="sr-only">Details</span></TableHead>
                 <TableHead scope="col">When</TableHead>
                 <TableHead scope="col">Action</TableHead>
-                <TableHead scope="col">Area</TableHead>
-                <TableHead scope="col">By</TableHead>
+                <TableHead scope="col" className={wideCell}>Area</TableHead>
+                <TableHead scope="col" className={wideCell}>By</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

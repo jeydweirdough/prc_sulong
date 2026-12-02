@@ -4,12 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import type { AdminAttempt, AdminUser, AdminUserDetail, PatchUserBody, Role, UserStatus } from "@sulong/contracts";
 import { useAdminMutation, useAdminQuery, useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, ConfirmDialog, LoadMore, MutationFeedback, StatList, TableFrame, thead } from "@/features/admin/components/common";
+import { AdminPage, ConfirmDialog, LoadMore, MutationFeedback, PhoneMeta, StatList, TableFrame, thead, wideCell } from "@/features/admin/components/common";
 import { useSession } from "@/features/auth/api/session";
 import { qk } from "@/shared/lib/query";
 import { calendarDate, longDate, num, pct, xp } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Field, NativeSelect } from "@/shared/ui/field";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState, DisabledReason } from "@/shared/ui/states";
@@ -62,28 +63,17 @@ export function UserDetailScreen({ userId }: { userId: string }) {
         </span>
       }
     >
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section aria-labelledby="ud-profile">
-          <SectionHeader id="ud-profile" title="Profile" />
-          <StatList
-            items={[
-              { label: "Joined", value: longDate(user.created_at) },
-              { label: "Email", value: user.email_verified ? "Verified" : "Not verified" },
-              { label: "Setup", value: user.setup_completed ? "Done" : "Not finished" },
-              { label: "Level", value: profile?.level ? (LEVEL_LABEL[profile.level as keyof typeof LEVEL_LABEL] ?? profile.level) : "–" },
-              { label: "Specialization", value: profile?.specialization_name ?? "–" },
-              { label: "Target exam date", value: profile?.target_exam_date ? calendarDate(profile.target_exam_date) : "Not set" },
-              {
-                label: "Daily goal size",
-                value: profile ? (GOAL_SIZE_LABEL[profile.daily_goal_size as keyof typeof GOAL_SIZE_LABEL] ?? profile.daily_goal_size) : "–",
-              },
-              { label: "Leaderboard", value: profile?.leaderboard_opt_in ? "Opted in" : "Not shown" },
-            ]}
-          />
-        </Section>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
-          <Section aria-labelledby="ud-stats">
-            <SectionHeader id="ud-stats" title="Stats" />
+          <AccessSection user={user} />
+          <AccountControlsSection user={user} />
+        </div>
+        <div className="flex flex-col gap-5">
+          <CollapsibleSection
+            title="Stats"
+            rememberKey="admin.user.stats"
+            summary={`${num(stats.total)} attempts · ${stats.avg_score == null ? "no average yet" : `${pct(stats.avg_score)} average`} · ${xp(d.xp.total)}`}
+          >
             <StatList
               items={[
                 { label: "Attempts", value: num(stats.total) },
@@ -92,9 +82,34 @@ export function UserDetailScreen({ userId }: { userId: string }) {
                 { label: "Total XP", value: xp(d.xp.total) },
               ]}
             />
-          </Section>
-          <AccessSection user={user} />
-          <AccountControlsSection user={user} />
+          </CollapsibleSection>
+          <CollapsibleSection
+            title="Profile"
+            rememberKey="admin.user.profile"
+            summary={[
+              profile?.level ? (LEVEL_LABEL[profile.level as keyof typeof LEVEL_LABEL] ?? profile.level) : null,
+              profile?.specialization_name,
+              `Joined ${longDate(user.created_at)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            <StatList
+              items={[
+                { label: "Joined", value: longDate(user.created_at) },
+                { label: "Email", value: user.email_verified ? "Verified" : "Not verified" },
+                { label: "Setup", value: user.setup_completed ? "Done" : "Not finished" },
+                { label: "Level", value: profile?.level ? (LEVEL_LABEL[profile.level as keyof typeof LEVEL_LABEL] ?? profile.level) : "–" },
+                { label: "Specialization", value: profile?.specialization_name ?? "–" },
+                { label: "Target exam date", value: profile?.target_exam_date ? calendarDate(profile.target_exam_date) : "Not set" },
+                {
+                  label: "Daily goal size",
+                  value: profile ? (GOAL_SIZE_LABEL[profile.daily_goal_size as keyof typeof GOAL_SIZE_LABEL] ?? profile.daily_goal_size) : "–",
+                },
+                { label: "Leaderboard", value: profile?.leaderboard_opt_in ? "Opted in" : "Not shown" },
+              ]}
+            />
+          </CollapsibleSection>
         </div>
       </div>
       <RecentAttempts userId={userId} />
@@ -223,10 +238,10 @@ function RecentAttempts({ userId }: { userId: string }) {
               <TableHeader className={thead}>
                 <TableRow>
                   <TableHead scope="col">Exam</TableHead>
-                  <TableHead scope="col">Mode</TableHead>
-                  <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col" className={wideCell}>Mode</TableHead>
+                  <TableHead scope="col" className={wideCell}>Status</TableHead>
                   <TableHead scope="col">Score</TableHead>
-                  <TableHead scope="col">Started</TableHead>
+                  <TableHead scope="col" className={wideCell}>Started</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -236,15 +251,18 @@ function RecentAttempts({ userId }: { userId: string }) {
                       <Link href={`/admin/attempts/${a.id}`} className="link">
                         {a.exam_title}
                       </Link>
+                      <PhoneMeta>
+                        {ATTEMPT_STATUS_LABEL[a.status] ?? a.status} · {longDate(a.started_at)}
+                      </PhoneMeta>
                     </TableHead>
-                    <TableCell>{MODE_LABEL[a.mode] ?? a.mode}</TableCell>
-                    <TableCell>{ATTEMPT_STATUS_LABEL[a.status] ?? a.status}</TableCell>
+                    <TableCell className={wideCell}>{MODE_LABEL[a.mode] ?? a.mode}</TableCell>
+                    <TableCell className={wideCell}>{ATTEMPT_STATUS_LABEL[a.status] ?? a.status}</TableCell>
                     <TableCell>
                       {a.score_pct == null ? "–" : pct(a.score_pct)}
                       {a.passed === true ? <span className="ml-1.5 text-xs text-success">{STATUS.passed}</span> : null}
                       {a.passed === false ? <span className="ml-1.5 text-xs text-warning">{STATUS.needsImprovement}</span> : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{longDate(a.started_at)}</TableCell>
+                    <TableCell className={`whitespace-nowrap ${wideCell}`}>{longDate(a.started_at)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

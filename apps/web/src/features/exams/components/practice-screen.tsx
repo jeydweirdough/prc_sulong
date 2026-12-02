@@ -154,7 +154,6 @@ export function PracticeScreen() {
                       <Timer aria-hidden />
                       Untimed
                     </span>
-                    <span>{e.xp_hint}</span>
                   </MetaLine>
                   {!e.available ? <MetaLine>{e.unavailable_reason}</MetaLine> : null}
                   <DownloadButton exam={e} downloaded={downloaded.has(e.id)} online={online} />

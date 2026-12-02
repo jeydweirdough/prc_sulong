@@ -6,6 +6,7 @@ import { useAdminMutation, useAdminQuery } from "@/features/admin/api/admin";
 import { AdminPage, MutationFeedback, TableFrame, fieldErrors, thead } from "@/features/admin/components/common";
 import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { Button } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { FormError, TextInput } from "@/shared/ui/field";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { ErrorState } from "@/shared/ui/states";
@@ -74,9 +75,9 @@ function XpForm({ items }: { items: XpConfigItem[] }) {
           <TableHeader className={thead}>
             <TableRow>
               <TableHead scope="col">Event</TableHead>
-              <TableHead scope="col" className="w-40">Amount (XP)</TableHead>
-              <TableHead scope="col" className="w-48">Daily cap (XP)</TableHead>
-              <TableHead scope="col" className="w-36">Enabled</TableHead>
+              <TableHead scope="col" className="md:w-40">Amount (XP)</TableHead>
+              <TableHead scope="col" className="md:w-48">Daily cap (XP)</TableHead>
+              <TableHead scope="col" className="md:w-36">Enabled</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -88,7 +89,7 @@ function XpForm({ items }: { items: XpConfigItem[] }) {
                 <TableRow key={r.event}>
                   <TableHead scope="row" className="font-normal text-ink">
                     <span className="block font-semibold">{label}</span>
-                    <code className="text-xs text-ink-3">{r.event}</code>
+                    <code className="hidden text-xs text-ink-3 md:inline">{r.event}</code>
                   </TableHead>
                   <TableCell>
                     <TextInput
@@ -121,7 +122,7 @@ function XpForm({ items }: { items: XpConfigItem[] }) {
                   <TableCell>
                     <div className="flex items-center gap-1">
                       <Switch checked={r.enabled} onCheckedChange={(c) => set(i, { enabled: c })} aria-label={`${label} enabled`} />
-                      <span className="text-sm text-ink-2" aria-hidden>{r.enabled ? "On" : "Off"}</span>
+                      <span className="hidden text-sm text-ink-2 md:inline" aria-hidden>{r.enabled ? "On" : "Off"}</span>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -136,10 +137,14 @@ function XpForm({ items }: { items: XpConfigItem[] }) {
         <p>
           {changed.length
             ? `${changed.length} ${changed.length === 1 ? "event" : "events"} changed: ${changed.map((r) => xpEventLabel(r.event)).join(", ")}.`
-            : "No changes yet."}{" "}
-          New values apply to XP earned from the moment you save. XP already in the ledger is never changed, so
-          learners keep what they have earned. Correct answers earn XP once per question per day, up to the daily cap.
+            : "No changes yet."}
         </p>
+        <Details label="How changes apply" openLabel="Hide">
+          <p>
+            New values apply to XP earned from the moment you save. XP already in the ledger is never changed, so
+            learners keep what they have earned. Correct answers earn XP once per question per day, up to the daily cap.
+          </p>
+        </Details>
       </div>
 
       {Object.keys(errors).length ? <FormError message="Check the highlighted values." /> : null}

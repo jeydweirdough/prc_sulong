@@ -6,6 +6,7 @@ import { Content } from "@/shared/components/app-shell";
 import { MESSAGES, STATUS, TERMS } from "@/shared/content";
 import { longDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
+import { ShowMore } from "@/shared/ui/disclosure";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { StatusTag } from "@/shared/ui/status-tag";
@@ -72,11 +73,12 @@ export function AchievementsScreen() {
           <section aria-labelledby="earned-h">
             <SectionHeader id="earned-h" title="Earned" meta={`${earned.length} of ${data?.length ?? 0}`} />
             {earned.length ? (
-              <ul className="grid grid-cols-2 gap-3">
-                {earned.map((a) => (
-                  <AchievementTile key={a.id} a={a} />
-                ))}
-              </ul>
+              <ShowMore
+                items={earned}
+                initial={4}
+                className="grid grid-cols-2 gap-3"
+                render={(a) => <AchievementTile key={a.id} a={a} />}
+              />
             ) : (
               <EmptyState className="card p-4">Finish your first exam to earn your first achievement.</EmptyState>
             )}
@@ -84,11 +86,12 @@ export function AchievementsScreen() {
           {locked.length ? (
             <section aria-labelledby="locked-h">
               <SectionHeader id="locked-h" title="Still to Earn" />
-              <ul className="grid grid-cols-2 gap-3">
-                {locked.map((a) => (
-                  <AchievementTile key={a.id} a={a} />
-                ))}
-              </ul>
+              <ShowMore
+                items={locked}
+                initial={4}
+                className="grid grid-cols-2 gap-3"
+                render={(a) => <AchievementTile key={a.id} a={a} />}
+              />
             </section>
           ) : null}
         </>

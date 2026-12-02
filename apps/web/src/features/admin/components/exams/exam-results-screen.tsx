@@ -5,10 +5,11 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import type { AdminAttempt, AdminExamDetail } from "@sulong/contracts";
 import { useAdminQuery, useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, FilterBar, LoadMore, StatList, TableFrame, thead } from "@/features/admin/components/common";
+import { AdminPage, FilterBar, LoadMore, PhoneMeta, StatList, TableFrame, thead, wideCell } from "@/features/admin/components/common";
 import { qk } from "@/shared/lib/query";
 import { clockTime, longDate, pct } from "@/shared/lib/format";
 import { Field, NativeSelect } from "@/shared/ui/field";
+import { Details } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton, SkeletonRows } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
@@ -76,8 +77,7 @@ export function ExamResultsScreen({ examId }: { examId: string }) {
           ) : (
             <>
               <ScoreChart data={bins} />
-              <details className="mt-2 text-sm">
-                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">Show as a table</summary>
+              <Details label="Show as a table" openLabel="Hide table" className="mt-2 text-sm">
                 <Table>
                   <TableCaption>Attempts per score range</TableCaption>
                   <TableHeader className={thead}>
@@ -95,7 +95,7 @@ export function ExamResultsScreen({ examId }: { examId: string }) {
                     ))}
                   </TableBody>
                 </Table>
-              </details>
+              </Details>
             </>
           )}
         </Section>
@@ -131,9 +131,9 @@ export function ExamResultsScreen({ examId }: { examId: string }) {
               <TableRow>
                 <TableHead scope="col">Learner</TableHead>
                 <TableHead scope="col" className="text-right">Score</TableHead>
-                <TableHead scope="col">Result</TableHead>
-                <TableHead scope="col" className="text-right">Answered</TableHead>
-                <TableHead scope="col">Submitted</TableHead>
+                <TableHead scope="col" className={wideCell}>Result</TableHead>
+                <TableHead scope="col" className="hidden text-right lg:table-cell">Answered</TableHead>
+                <TableHead scope="col" className={wideCell}>Submitted</TableHead>
                 <TableHead scope="col"><span className="sr-only">Detail</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -142,10 +142,14 @@ export function ExamResultsScreen({ examId }: { examId: string }) {
                 <TableRow key={a.id}>
                   <TableHead scope="row" className="font-normal text-ink">
                     <Link href={`/admin/users/${a.user.id}`} className="link">{a.user.display_name}</Link>
-                    <span className="block text-xs text-ink-3">{a.user.email}</span>
+                    <span className="hidden text-xs text-ink-3 md:block">{a.user.email}</span>
+                    <PhoneMeta>
+                      {a.passed == null ? "No pass mark" : a.passed ? STATUS.passed : STATUS.needsImprovement}
+                      {a.submitted_at ? ` · ${longDate(a.submitted_at)}` : ""}
+                    </PhoneMeta>
                   </TableHead>
                   <TableCell className="text-right font-semibold">{pct(a.score_pct)}</TableCell>
-                  <TableCell>
+                  <TableCell className={wideCell}>
                     {a.passed == null ? (
                       <span className="text-ink-3">No pass mark</span>
                     ) : a.passed ? (
@@ -154,8 +158,8 @@ export function ExamResultsScreen({ examId }: { examId: string }) {
                       <StatusTag tone="warning">{STATUS.needsImprovement}</StatusTag>
                     )}
                   </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{a.answered} of {a.total}</TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="hidden text-right whitespace-nowrap lg:table-cell">{a.answered} of {a.total}</TableCell>
+                  <TableCell className={`whitespace-nowrap ${wideCell}`}>
                     {a.submitted_at ? `${longDate(a.submitted_at)}, ${clockTime(a.submitted_at)}` : "–"}
                   </TableCell>
                   <TableCell>

@@ -106,7 +106,7 @@ function MonthCard({
       </ul>
 
       <Link
-        href="/profile/settings"
+        href="/profile/settings#track"
         className="motion-state relative mt-4 flex min-h-14 items-center justify-center rounded-2xl bg-sun px-4 text-base font-semibold text-white no-underline hover:bg-sun-deep"
       >
         {left == null

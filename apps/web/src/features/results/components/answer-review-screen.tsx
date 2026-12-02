@@ -3,9 +3,10 @@
 import * as React from "react";
 import { Flag } from "lucide-react";
 import { useAnswerReview } from "@/features/examination/api/attempts";
-import { TERMS } from "@/shared/content";
+import { LEARNER_DISCLOSURE, TERMS } from "@/shared/content";
 import { cn } from "@/shared/lib/utils";
 import { Content } from "@/shared/components/app-shell";
+import { Details } from "@/shared/ui/disclosure";
 import { Mark } from "@/shared/ui/mark";
 import { Oval } from "@/shared/ui/oval";
 import { PageHeader, Section } from "@/shared/ui/section";
@@ -17,7 +18,7 @@ import { Pill, Tile } from "@/shared/ui/kit";
 type Filter = "all" | "incorrect" | "marked";
 
 /**
- * B09 Answer Review: every item with the learner's answer, the correct answer and the explanation.
+ * B09 Answer Review: every item with the learner's answer and the correct answer; each explanation opens on tap.
  * Each item is a ruled leaf with its number in the red margin, matching the exam screen.
  */
 export function AnswerReviewScreen({ attemptId }: { attemptId: string }) {
@@ -151,10 +152,15 @@ export function AnswerReviewScreen({ attemptId }: { attemptId: string }) {
                       );
                     })}
                   </ul>
-                  <div className="mt-3">
-                    <h3 className="label">Explanation</h3>
-                    <p className="mt-0.5 max-w-[68ch] text-sm text-ink-2">{it.explanation}</p>
-                  </div>
+                  {it.explanation ? (
+                    <Details
+                      label={LEARNER_DISCLOSURE.showExplanation}
+                      openLabel={LEARNER_DISCLOSURE.hideExplanation}
+                      className="mt-2"
+                    >
+                      <p className="max-w-[68ch] text-sm text-ink-2">{it.explanation}</p>
+                    </Details>
+                  ) : null}
                 </article>
               </li>
             );

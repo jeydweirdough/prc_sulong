@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { AdminGoal, GoalBody, GoalKind, GoalPeriod } from "@sulong/contracts";
 import { useAdminMutation, useAdminQuery } from "@/features/admin/api/admin";
-import { AdminPage, ConfirmDialog, MutationFeedback, TableFrame, errorText, fieldErrors, thead } from "@/features/admin/components/common";
+import { AdminPage, ConfirmDialog, MutationFeedback, PhoneMeta, RowMenu, TableFrame, errorText, fieldErrors, thead, wideCell } from "@/features/admin/components/common";
 import { confirmLeave, useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/shared/ui/dialog";
@@ -176,9 +176,9 @@ export function GoalsScreen() {
                     <TableHeader className={thead}>
                       <TableRow>
                         <TableHead scope="col">Title</TableHead>
-                        <TableHead scope="col">Counts</TableHead>
-                        <TableHead scope="col" className="text-right">Target</TableHead>
-                        <TableHead scope="col" className="text-right">XP</TableHead>
+                        <TableHead scope="col" className={wideCell}>Counts</TableHead>
+                        <TableHead scope="col" className={`text-right ${wideCell}`}>Target</TableHead>
+                        <TableHead scope="col" className={`text-right ${wideCell}`}>XP</TableHead>
                         <TableHead scope="col">Status</TableHead>
                         <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
                       </TableRow>
@@ -186,23 +186,28 @@ export function GoalsScreen() {
                     <TableBody>
                       {rows.map((g) => (
                         <TableRow key={g.id}>
-                          <TableHead scope="row" className="font-semibold text-ink">{g.title}</TableHead>
-                          <TableCell>{GOAL_KIND_LABEL[g.kind] ?? g.kind}</TableCell>
-                          <TableCell className="text-right">{num(g.target)}</TableCell>
-                          <TableCell className="text-right">{xp(g.xp)}</TableCell>
+                          <TableHead scope="row" className="font-semibold text-ink">
+                            {g.title}
+                            <PhoneMeta>
+                              Target {num(g.target)} · {xp(g.xp)}
+                            </PhoneMeta>
+                          </TableHead>
+                          <TableCell className={wideCell}>{GOAL_KIND_LABEL[g.kind] ?? g.kind}</TableCell>
+                          <TableCell className={`text-right ${wideCell}`}>{num(g.target)}</TableCell>
+                          <TableCell className={`text-right ${wideCell}`}>{xp(g.xp)}</TableCell>
                           <TableCell>{g.active ? <StatusTag tone="success">Active</StatusTag> : <StatusTag>Inactive</StatusTag>}</TableCell>
                           <TableCell>
-                            <div className="flex flex-wrap justify-end gap-1">
-                              <Button variant="ghost" onClick={() => toggle.mutate(g)} loading={toggle.isPending && toggle.variables?.id === g.id}>
-                                {g.active ? "Deactivate" : "Activate"}
-                                <span className="sr-only"> {g.title}</span>
-                              </Button>
+                            <div className="-my-1.5 flex justify-end">
                               <Button variant="ghost" size="icon" aria-label={`Edit ${g.title}`} onClick={() => { setNotice(null); setEditing(g); }}>
                                 <Pencil aria-hidden />
                               </Button>
-                              <Button variant="ghost" size="icon" aria-label={`Delete ${g.title}`} onClick={() => { del.reset(); setDeleting(g); }}>
-                                <Trash2 aria-hidden />
-                              </Button>
+                              <RowMenu
+                                name={g.title}
+                                actions={[
+                                  { label: g.active ? "Deactivate" : "Activate", icon: Power, disabled: toggle.isPending, onSelect: () => toggle.mutate(g) },
+                                  { label: "Delete goal", icon: Trash2, tone: "danger", separated: true, onSelect: () => { del.reset(); setDeleting(g); } },
+                                ]}
+                              />
                             </div>
                           </TableCell>
                         </TableRow>

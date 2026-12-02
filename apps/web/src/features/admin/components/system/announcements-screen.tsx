@@ -10,6 +10,9 @@ import {
   ConfirmDialog,
   ContentStatusTag,
   FilterBar,
+  PhoneMeta,
+  RowMenu,
+  wideCell,
   LoadMore,
   MutationFeedback,
   TableFrame,
@@ -150,8 +153,8 @@ export function AnnouncementsScreen() {
               <TableRow>
                 <TableHead scope="col">Title</TableHead>
                 <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col">Published</TableHead>
-                <TableHead scope="col">Updated</TableHead>
+                <TableHead scope="col" className={wideCell}>Published</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Updated</TableHead>
                 <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -160,28 +163,26 @@ export function AnnouncementsScreen() {
                 <TableRow key={a.id}>
                   <TableHead scope="row" className="max-w-[40ch] font-normal text-ink">
                     <span className="block font-semibold">{a.title}</span>
-                    <span className="line-clamp-2 text-xs text-ink-2">{a.body}</span>
+                    <span className="hidden md:block"><span className="line-clamp-2 text-xs text-ink-2">{a.body}</span></span>
+                    <PhoneMeta>{a.published_at ? `Published ${longDate(a.published_at)}` : `Updated ${shortDate(a.updated_at)}`}</PhoneMeta>
                   </TableHead>
                   <TableCell><ContentStatusTag status={a.status} /></TableCell>
-                  <TableCell>{a.published_at ? longDate(a.published_at) : "–"}</TableCell>
-                  <TableCell>{shortDate(a.updated_at)}</TableCell>
+                  <TableCell className={wideCell}>{a.published_at ? longDate(a.published_at) : "–"}</TableCell>
+                  <TableCell className="hidden lg:table-cell">{shortDate(a.updated_at)}</TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {a.status !== "published" ? (
-                        <Button variant="ghost" onClick={() => { act.reset(); setPending({ kind: "publish", item: a }); }}>
-                          <Send aria-hidden /> Publish<span className="sr-only"> {a.title}</span>
-                        </Button>
-                      ) : (
-                        <Button variant="ghost" onClick={() => { act.reset(); setPending({ kind: "archive", item: a }); }}>
-                          <Archive aria-hidden /> Archive<span className="sr-only"> {a.title}</span>
-                        </Button>
-                      )}
+                    <div className="-my-1.5 flex justify-end">
                       <Button variant="ghost" size="icon" aria-label={`Edit ${a.title}`} onClick={() => { setNotice(null); setEditing(a); }}>
                         <Pencil aria-hidden />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Delete ${a.title}`} onClick={() => { del.reset(); setPending({ kind: "delete", item: a }); }}>
-                        <Trash2 aria-hidden />
-                      </Button>
+                      <RowMenu
+                        name={a.title}
+                        actions={[
+                          a.status !== "published"
+                            ? { label: "Publish", icon: Send, onSelect: () => { act.reset(); setPending({ kind: "publish", item: a }); } }
+                            : { label: "Archive", icon: Archive, onSelect: () => { act.reset(); setPending({ kind: "archive", item: a }); } },
+                          { label: "Delete announcement", icon: Trash2, tone: "danger", separated: true, onSelect: () => { del.reset(); setPending({ kind: "delete", item: a }); } },
+                        ]}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>

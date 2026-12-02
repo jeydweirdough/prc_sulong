@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Download, History, LogOut, Settings, Target } from "lucide-react";
 import { useSession, useSignOut } from "@/features/auth/api/session";
-import { ACTIONS, GOAL_SIZE_LABEL, LEVEL_LABEL, TERMS } from "@/shared/content";
+import { ACTIONS, GOAL_SIZE_LABEL, LEARNER_DISCLOSURE, LEVEL_LABEL, TERMS } from "@/shared/content";
 import { calendarDate } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ErrorState } from "@/shared/ui/states";
@@ -21,7 +22,10 @@ const LINKS = [
   { href: "/exams/offline", label: TERMS.offlineLibrary, icon: Download },
 ];
 
-/** B19 Profile: account, track summary, shortcuts and Sign Out. */
+const rows =
+  "grid grid-cols-1 border-t border-line md:grid-cols-2 md:gap-x-6 [&>div]:border-b [&>div]:border-line [&>div]:py-2.5 [&>div:last-child]:border-b-0";
+
+/** B19 Profile: account, a one-line track summary (details on tap), shortcuts and Sign Out. */
 export function ProfileScreen() {
   const router = useRouter();
   const { data: user } = useSession();
@@ -45,38 +49,35 @@ export function ProfileScreen() {
       </PageHeader>
 
       <Section aria-labelledby="track-h" busy={isPending}>
-        <SectionHeader id="track-h" title="Your Track" action={{ href: "/profile/settings", label: ACTIONS.change, ariaLabel: "Change your track" }} />
+        <SectionHeader id="track-h" title="Your Track" action={{ href: "/profile/settings#track", label: ACTIONS.change, ariaLabel: "Change your track" }} />
         {isPending ? (
           <Skeleton className="h-10 w-2/3" />
         ) : !profile ? (
           <ErrorState message="We couldn't load your profile." error={error} onRetry={() => void refetch()} retrying={isRefetching} />
         ) : (
-          <dl className="grid grid-cols-1 border-t border-line md:grid-cols-2 md:gap-x-6 [&>div]:border-b [&>div]:border-line [&>div]:py-2.5 [&>div:last-child]:border-b-0">
-            <div>
-              <dt className="label">Level</dt>
-              <dd className="font-semibold">{profile.level ? LEVEL_LABEL[profile.level] : "Not set"}</dd>
-            </div>
-            <div>
-              <dt className="label">{profile.level === "secondary" ? "Major" : "Specialization"}</dt>
-              <dd className="font-semibold">{profile.specialization?.name ?? "None"}</dd>
-            </div>
-            <div>
-              <dt className="label">Target exam date</dt>
-              <dd className="font-semibold">{profile.target_exam_date ? calendarDate(profile.target_exam_date) : "Not set"}</dd>
-            </div>
-            <div>
-              <dt className="label">Daily goal</dt>
-              <dd className="font-semibold">{GOAL_SIZE_LABEL[profile.daily_goal_size]}</dd>
-            </div>
-            <div>
-              <dt className="label mb-0.5">{TERMS.leaderboard}</dt>
-              <dd>
-                <StatusTag tone={profile.leaderboard_opt_in ? "success" : "neutral"}>
-                  {profile.leaderboard_opt_in ? "On" : "Off"}
-                </StatusTag>
-              </dd>
-            </div>
-          </dl>
+          <>
+            <p className="text-lg leading-snug font-semibold">
+              {profile.level ? LEVEL_LABEL[profile.level] : "Level not set"}
+              {profile.specialization ? ` · ${profile.specialization.name}` : null}
+            </p>
+            <p className="text-sm text-ink-2">{GOAL_SIZE_LABEL[profile.daily_goal_size]} daily goal</p>
+            <Details label={LEARNER_DISCLOSURE.moreTrack} openLabel={LEARNER_DISCLOSURE.lessTrack} className="mt-2">
+              <dl className={rows}>
+                <div>
+                  <dt className="label">Target exam date</dt>
+                  <dd className="font-semibold">{profile.target_exam_date ? calendarDate(profile.target_exam_date) : "Not set"}</dd>
+                </div>
+                <div>
+                  <dt className="label mb-0.5">{TERMS.leaderboard}</dt>
+                  <dd>
+                    <StatusTag tone={profile.leaderboard_opt_in ? "success" : "neutral"}>
+                      {profile.leaderboard_opt_in ? "On" : "Off"}
+                    </StatusTag>
+                  </dd>
+                </div>
+              </dl>
+            </Details>
+          </>
         )}
       </Section>
 

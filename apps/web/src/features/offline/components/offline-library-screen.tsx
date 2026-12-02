@@ -6,12 +6,13 @@ import { useRouter } from "next/navigation";
 import { BookOpen, Check, CloudOff, RotateCw, Trash2 } from "lucide-react";
 import { Tile, smallButton } from "@/shared/ui/kit";
 import { cn } from "@/shared/lib/utils";
-import { ACTIONS, STATUS, TERMS } from "@/shared/content";
+import { ACTIONS, LEARNER_DISCLOSURE, STATUS, TERMS } from "@/shared/content";
 import { useConnectivity } from "@/shared/lib/connectivity";
 import { bytes, num, shortDate } from "@/shared/lib/format";
 import { getDB } from "@/shared/lib/offline/db";
 import { startOfflineSession, syncOfflineSessions, xpTotal } from "@/shared/lib/offline/practice";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { Details, MoreActions, ShowMore } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { StatusTag } from "@/shared/ui/status-tag";
@@ -72,9 +73,8 @@ export function OfflineLibraryScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.9375rem] leading-snug font-semibold">{s.exam.title}</p>
                   <p className="text-xs text-ink-3">
-                    <span className="tnum">{s.items.length}</span> questions · {bytes(s.bytes)}
+                    <span className="tnum">{s.items.length}</span> questions · {bytes(s.bytes)} · {shortDate(new Date(s.downloaded_at))}
                   </p>
-                  <p className="text-xs text-ink-3">Downloaded {shortDate(new Date(s.downloaded_at))}</p>
                 </div>
                 <Button
                   variant="primary"
@@ -86,23 +86,28 @@ export function OfflineLibraryScreen() {
                 >
                   Practice
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-mr-2 text-ink-3 hover:text-danger"
-                  aria-label={`${ACTIONS.delete} ${s.exam.title}`}
-                  onClick={() => void getDB().practiceSets.delete(s.exam_id)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
+                <MoreActions
+                  className="-mr-2"
+                  label={`More actions for ${s.exam.title}`}
+                  actions={[
+                    {
+                      label: `${ACTIONS.delete} download`,
+                      icon: Trash2,
+                      tone: "danger",
+                      onSelect: () => void getDB().practiceSets.delete(s.exam_id),
+                    },
+                  ]}
+                />
               </li>
             ))}
           </ul>
         )}
         {est && est.quota ? (
-          <p className="tnum mt-3 bg-surface-2 px-3 py-2.5 text-xs text-ink-2">
-            Storage used on this device: {bytes(est.usage)} of {bytes(est.quota)} available.
-          </p>
+          <Details label={LEARNER_DISCLOSURE.storage} openLabel={LEARNER_DISCLOSURE.hideStorage} className="mt-2">
+            <p className="tnum bg-surface-2 px-3 py-2.5 text-xs text-ink-2">
+              Storage used on this device: {bytes(est.usage)} of {bytes(est.quota)} available.
+            </p>
+          </Details>
         ) : null}
       </Section>
 
@@ -111,10 +116,12 @@ export function OfflineLibraryScreen() {
         {!lib || lib.sessions.filter((s) => s.status !== "in_progress").length === 0 ? (
           <EmptyState>Sessions you finish offline appear here until they sync.</EmptyState>
         ) : (
-          <ul className="divide-y divide-line">
-            {lib.sessions
-              .filter((s) => s.status !== "in_progress")
-              .map((s) => (
+          <div className="flex flex-col">
+            <ShowMore
+              items={lib.sessions.filter((s) => s.status !== "in_progress")}
+              initial={3}
+              className="divide-y divide-line"
+              render={(s) => (
                 <li key={s.id} className="flex min-h-16 items-center gap-3 py-3">
                   <Tile icon={s.status === "synced" ? Check : CloudOff} tone={s.status === "synced" ? "primary" : "neutral"} round />
                   <div className="min-w-0 flex-1">
@@ -139,8 +146,9 @@ export function OfflineLibraryScreen() {
                     </StatusTag>
                   )}
                 </li>
-              ))}
-          </ul>
+              )}
+            />
+          </div>
         )}
         {waiting.length ? (
           <Button

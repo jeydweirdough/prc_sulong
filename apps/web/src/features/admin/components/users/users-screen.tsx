@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import type { AdminUser, Role, UserStatus } from "@sulong/contracts";
 import { useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, FilterBar, LoadMore, TableFrame, thead, useDebounced } from "@/features/admin/components/common";
+import { AdminPage, FilterBar, LoadMore, PhoneMeta, TableFrame, thead, useDebounced, wideCell } from "@/features/admin/components/common";
 import { qk } from "@/shared/lib/query";
 import { longDate } from "@/shared/lib/format";
 import { Field, NativeSelect, TextInput } from "@/shared/ui/field";
@@ -33,10 +33,16 @@ export function UsersScreen() {
 
   return (
     <AdminPage title={ADMIN_TERMS.users} description="Search learners and administrators. Open an account to see its progress or change its role or status.">
-      <FilterBar label="Filter users" onReset={q || role || status ? () => (setQ(""), setRole(""), setStatus("")) : undefined}>
-        <Field id="u-q" label="Search" hint="Name or email">
-          {(p) => <TextInput {...p} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />}
-        </Field>
+      <FilterBar
+        label="Filter users"
+        activeCount={[role, status].filter(Boolean).length}
+        onReset={q || role || status ? () => (setQ(""), setRole(""), setStatus("")) : undefined}
+        primary={
+          <Field id="u-q" label="Search">
+            {(p) => <TextInput {...p} type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="Name or email" />}
+          </Field>
+        }
+      >
         <Field id="u-role" label="Role">
           {(p) => (
             <NativeSelect {...p} value={role} onChange={(e) => setRole(e.target.value as Role | "")}>
@@ -76,11 +82,11 @@ export function UsersScreen() {
             <TableHeader className={thead}>
               <TableRow>
                 <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">Email</TableHead>
-                <TableHead scope="col">Role</TableHead>
+                <TableHead scope="col" className={wideCell}>Email</TableHead>
+                <TableHead scope="col" className={wideCell}>Role</TableHead>
                 <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col">Setup</TableHead>
-                <TableHead scope="col">Joined</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Setup</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Joined</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -90,17 +96,20 @@ export function UsersScreen() {
                     <Link href={`/admin/users/${u.id}`} className="link">
                       {u.display_name}
                     </Link>
+                    <PhoneMeta className="max-w-[24ch] truncate">
+                      {ROLE_LABEL[u.role as Role] ?? u.role} · {u.email}
+                    </PhoneMeta>
                   </TableHead>
-                  <TableCell className="max-w-[28ch] truncate" title={u.email}>
+                  <TableCell className={`max-w-[28ch] truncate ${wideCell}`} title={u.email}>
                     {u.email}
                     {!u.email_verified ? <span className="ml-1.5 text-xs text-ink-3">(unverified)</span> : null}
                   </TableCell>
-                  <TableCell>{ROLE_LABEL[u.role as Role] ?? u.role}</TableCell>
+                  <TableCell className={wideCell}>{ROLE_LABEL[u.role as Role] ?? u.role}</TableCell>
                   <TableCell>
                     <UserStatusTag status={u.status} />
                   </TableCell>
-                  <TableCell>{u.role === "admin" ? "–" : u.setup_completed ? "Done" : "Not finished"}</TableCell>
-                  <TableCell className="whitespace-nowrap">{longDate(u.created_at)}</TableCell>
+                  <TableCell className="hidden lg:table-cell">{u.role === "admin" ? "–" : u.setup_completed ? "Done" : "Not finished"}</TableCell>
+                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{longDate(u.created_at)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

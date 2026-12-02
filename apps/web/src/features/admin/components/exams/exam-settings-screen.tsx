@@ -11,6 +11,7 @@ import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { qk } from "@/shared/lib/query";
 import { durationLong, longDate, clockTime, num } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { CollapsibleSection, MoreActions } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { ErrorState } from "@/shared/ui/states";
@@ -88,11 +89,14 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const lastAction = publish.status !== "idle" ? publish : archive.status === "success" ? archive : null;
 
+  // Bumped when Details fails validation: remounts the collapsed card open so the errors show.
+  const [detailsReveal, setDetailsReveal] = React.useState(0);
+
   const submitDetails = (e: React.FormEvent) => {
     e.preventDefault();
     const err = validateDetails(details);
     setDetailsErr(err);
-    if (Object.keys(err).length) return;
+    if (Object.keys(err).length) return setDetailsReveal((n) => n + 1);
     saveDetails.mutate(detailsBody(details));
   };
 
@@ -132,16 +136,15 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
               {!publish.isPending ? <Send aria-hidden /> : null} Publish
             </Button>
           ) : null}
-          {exam.status !== "archived" ? (
-            <Button variant="secondary" onClick={() => (archive.reset(), setArchiveOpen(true))}>
-              <Archive aria-hidden /> Archive
-            </Button>
-          ) : null}
-          {exam.attempt_count === 0 ? (
-            <Button variant="destructive" onClick={() => (remove.reset(), setDeleteOpen(true))}>
-              <Trash2 aria-hidden /> Delete
-            </Button>
-          ) : null}
+          <MoreActions
+            label="More exam actions"
+            actions={[
+              ...(exam.status !== "archived" ? [{ label: "Archive", icon: Archive, onSelect: () => (archive.reset(), setArchiveOpen(true)) }] : []),
+              ...(exam.attempt_count === 0
+                ? [{ label: "Delete exam", icon: Trash2, tone: "danger" as const, separated: true, onSelect: () => (remove.reset(), setDeleteOpen(true)) }]
+                : []),
+            ]}
+          />
         </>
       }
     >
@@ -155,9 +158,13 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Section aria-labelledby="es-details">
+          <CollapsibleSection
+            key={`details-${detailsReveal}`}
+            title="Details"
+            defaultOpen={detailsReveal > 0 || saveDetails.isError}
+            summary={[exam.subject_name ?? "Any subject", exam.description ? exam.description : "No description"].join(" · ")}
+          >
             <form onSubmit={submitDetails} noValidate className="flex flex-col gap-4">
-              <SectionHeader id="es-details" title="Details" />
               <ExamDetailsFields
                 values={details}
                 errors={{ ...detailsErr, ...fieldErrors(saveDetails.error) }}
@@ -171,7 +178,7 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
                 <MutationFeedback status={saveDetails.status} error={saveDetails.error} success={ADMIN_FEEDBACK.saved} />
               </div>
             </form>
-          </Section>
+          </CollapsibleSection>
 
           <Section aria-labelledby="es-config" id="exam-config">
             <form onSubmit={submitConfig} noValidate className="flex flex-col gap-4">
@@ -206,8 +213,13 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
           </Section>
         </div>
 
-        <Section aria-labelledby="es-versions" className="self-start">
-          <SectionHeader id="es-versions" title="Version history" meta={`${configs.length}`} />
+        <CollapsibleSection
+          className="self-start"
+          title="Version history"
+          meta={`${configs.length}`}
+          rememberKey="admin.exam.versions"
+          summary={current ? `Current: v${current.version}, saved ${longDate(current.created_at)}` : "No configuration yet"}
+        >
           {configs.length === 0 ? (
             <p className="text-sm text-ink-2">No configuration yet. Save the settings to create version 1.</p>
           ) : (
@@ -244,7 +256,7 @@ function ExamSettings({ detail }: { detail: ReturnType<typeof narrowExamDetail> 
               </Table>
             </TableFrame>
           )}
-        </Section>
+        </CollapsibleSection>
       </div>
 
       <ConfirmDialog

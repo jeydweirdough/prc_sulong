@@ -17,6 +17,26 @@ export const INDEPENDENCE_STATEMENT =
 export const READINESS_DISCLAIMER = "This is an estimate, not a prediction of your LET result.";
 export const SAMPLE_DATA_LABEL = "Sample data for development. Not real learner results.";
 
+/** Learner progressive-disclosure labels (toggles, closed-card summaries). */
+export const LEARNER_DISCLOSURE = {
+  showExplanation: "Show explanation",
+  hideExplanation: "Hide explanation",
+  showParts: "Show parts breakdown",
+  hideParts: "Hide parts breakdown",
+  howCalculated: "How it's calculated",
+  hideHowCalculated: "Hide how it's calculated",
+  moreDetails: "More details",
+  lessDetails: "Fewer details",
+  readMore: "Read more",
+  readLess: "Show less",
+  moreTrack: "More about your track",
+  lessTrack: "Hide track details",
+  storage: "Storage on this device",
+  hideStorage: "Hide storage",
+  examRules: "Rules",
+  rulesSummary: (n: number) => (n ? `${n} ${n === 1 ? "rule" : "rules"} · read before you start` : "No extra rules"),
+} as const;
+
 /** Approved terminology (binding). Use these, never synonyms. */
 export const TERMS = {
   learner: "Learner",
@@ -425,6 +445,31 @@ export const IMPORT_TEXT_COPY = {
   tooMany: (max: number) => `Send at most ${max.toLocaleString("en-PH")} questions at a time. Split the text.`,
   tooLarge: "This text is larger than 5 MB. Split it into smaller parts.",
   draftSaved: "Your text is kept in this browser tab until you import or clear it.",
+} as const;
+
+/** C07 Question Editor, Form | Text switch (one question in the import's text format). */
+export const EDITOR_TEXT_COPY = {
+  modesLabel: "Edit as",
+  modeForm: "Form",
+  modeText: "Text",
+  editorLabel: "Question in text format",
+  editorHint: "Write one question like a note: settings in brackets, then [q1] [ question ], choices like [ A: text ] with [correct_answer] after the right one, then Explanation, Hint, Tags and Source. The form updates as you type.",
+  loading: "Loading subjects and topics…",
+  synced: "Form updated from the text.",
+  matches: "Same as the form. Edit the text and the form follows.",
+  blocked: "The form keeps the last version that could be read. Fix the lines marked below.",
+  incomplete: (n: number) => `Read into the form. ${n} ${n === 1 ? "thing is" : "things are"} still needed before you can save.`,
+  previewTitle: "Preview",
+  previewEmpty: "Your question will appear here as you type.",
+  formatHelp: "Format help",
+  formatHelpOpen: "Hide format help",
+  formatHelpIntro: "A complete question. Subject and topic use the codes from Subjects and Topics. Add [competency: CODE] to the settings line to pick a competency.",
+  copyPrompt: "Copy AI prompt",
+  copyPromptHint: "Paste it into ChatGPT, Claude or Gemini with your notes, then paste the answer here.",
+  fixBeforeSaving: "Fix these before saving:",
+  fixListed: "Fix the problems listed under the text, then try again.",
+  textHasIssues: "The text has issues the form can't read yet. Fix the lines marked in the preview, then save.",
+  confirmLeaveText: "The text has issues, so the form still has the last version that could be read. Switch to Form anyway?",
 } as const;
 
 export const ADMIN_FEEDBACK = {

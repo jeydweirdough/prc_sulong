@@ -55,7 +55,7 @@ export function NotificationsScreen() {
                       </span>
                     ) : null}
                     <span className={cn("block", !n.read && "font-bold")}>{n.title}</span>
-                    <span className="block text-sm text-ink-2">{n.body}</span>
+                    <span className={cn("text-sm text-ink-2", n.link ? "line-clamp-2" : "block")}>{n.body}</span>
                     <span className="block text-xs text-ink-3">
                       {shortDate(n.created_at)} · <span className="measure font-normal">{clockTime(n.created_at)}</span>
                     </span>

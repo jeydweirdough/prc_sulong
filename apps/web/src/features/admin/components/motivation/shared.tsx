@@ -19,16 +19,16 @@ export function RewardsTabs() {
   const pathname = usePathname();
   return (
     <nav aria-label="Rewards configuration">
-      <ul className="inline-flex max-w-full flex-wrap gap-1 border border-line bg-surface-2 p-1">
+      <ul className="flex max-w-full gap-1 overflow-x-auto border border-line bg-surface-2 p-1 md:inline-flex md:flex-wrap">
         {REWARD_TABS.map((t) => {
           const active = pathname === t.href;
           return (
-            <li key={t.href}>
+            <li key={t.href} className="shrink-0">
               <Link
                 href={t.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "motion-state inline-flex min-h-11 items-center border border-transparent px-4 text-sm font-semibold text-ink-2 hover:text-ink",
+                  "motion-state inline-flex min-h-11 items-center border border-transparent px-4 text-sm whitespace-nowrap font-semibold text-ink-2 hover:text-ink",
                   active && "border-line bg-surface font-bold text-ink",
                 )}
               >

@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { AdminCompetency, AdminSubject, AdminTopic, CompetencyBody, ContentStatus, TopicBody } from "@sulong/contracts";
 import { useAdminMutation, useCompetencies, useSubjects, useTopics } from "@/features/admin/api/admin";
-import { AdminPage, ConfirmDialog, ContentStatusTag, MutationFeedback, TableFrame, fieldErrors, thead } from "@/features/admin/components/common";
+import { AdminPage, ConfirmDialog, ContentStatusTag, MutationFeedback, PhoneMeta, RowMenu, TableFrame, fieldErrors, thead, wideCell } from "@/features/admin/components/common";
 import { zodFields } from "@/features/admin/components/motivation/shared";
 import { confirmLeave, useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { qk } from "@/shared/lib/query";
@@ -191,14 +191,13 @@ function Competencies({ topic }: { topic: AdminTopic }) {
                 <span className="font-mono text-xs">{c.code}</span>
                 <span className="min-w-0 flex-1 text-sm">{c.description}</span>
                 <ContentStatusTag status={c.status} />
-                <span className="flex">
-                  <Button variant="ghost" size="icon" aria-label={`Edit competency ${c.code}`} onClick={() => setEditing(c.id)}>
-                    <Pencil aria-hidden />
-                  </Button>
-                  <Button variant="ghost" size="icon" aria-label={`Delete competency ${c.code}`} onClick={() => (del.reset(), setDeleting(c))}>
-                    <Trash2 aria-hidden />
-                  </Button>
-                </span>
+                <RowMenu
+                  name={`competency ${c.code}`}
+                  actions={[
+                    { label: "Edit competency", icon: Pencil, onSelect: () => setEditing(c.id) },
+                    { label: "Delete competency", icon: Trash2, tone: "danger", separated: true, onSelect: () => (del.reset(), setDeleting(c)) },
+                  ]}
+                />
               </li>
             ),
           )}
@@ -270,9 +269,9 @@ export function TopicsScreen({ subjectId }: { subjectId: string }) {
             <TableHeader className={thead}>
               <TableRow>
                 <TableHead scope="col">Topic</TableHead>
-                <TableHead scope="col">Code</TableHead>
+                <TableHead scope="col" className={wideCell}>Code</TableHead>
                 <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col" className="text-right">Questions</TableHead>
+                <TableHead scope="col" className={`text-right ${wideCell}`}>Questions</TableHead>
                 <TableHead scope="col">
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -296,19 +295,21 @@ export function TopicsScreen({ subjectId }: { subjectId: string }) {
                           {t.name}
                           <span className="sr-only">, {isOpen ? "hide" : "show"} competencies</span>
                         </button>
+                        <PhoneMeta className="pl-5.5">{num(t.question_count)} questions</PhoneMeta>
                       </TableHead>
-                      <TableCell className="font-mono text-xs">{t.code}</TableCell>
+                      <TableCell className={`font-mono text-xs ${wideCell}`}>{t.code}</TableCell>
                       <TableCell>
                         <ContentStatusTag status={t.status} />
                       </TableCell>
-                      <TableCell className="text-right">{num(t.question_count)}</TableCell>
-                      <TableCell className="py-1.5 whitespace-nowrap">
-                        <Button variant="ghost" size="icon" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
-                          <Pencil aria-hidden />
-                        </Button>
-                        <Button variant="ghost" size="icon" aria-label={`Delete ${t.name}`} onClick={() => (del.reset(), setDeleting(t))}>
-                          <Trash2 aria-hidden />
-                        </Button>
+                      <TableCell className={`text-right ${wideCell}`}>{num(t.question_count)}</TableCell>
+                      <TableCell className="py-1.5">
+                        <RowMenu
+                          name={t.name}
+                          actions={[
+                            { label: "Edit topic", icon: Pencil, onSelect: () => setEditing(t) },
+                            { label: "Delete topic", icon: Trash2, tone: "danger", separated: true, onSelect: () => (del.reset(), setDeleting(t)) },
+                          ]}
+                        />
                       </TableCell>
                     </TableRow>
                     {isOpen ? (

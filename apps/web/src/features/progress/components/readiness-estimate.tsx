@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, BarChart3, ChevronRight, TrendingUp } from "lucide-react";
+import { AlertTriangle, BarChart3, TrendingUp } from "lucide-react";
 import type { Readiness } from "@sulong/contracts";
-import { READINESS_DISCLAIMER, STATUS, SUBJECT_KIND_LABEL, TERMS } from "@/shared/content";
+import { LEARNER_DISCLOSURE, READINESS_DISCLAIMER, STATUS, SUBJECT_KIND_LABEL, TERMS } from "@/shared/content";
 import { num, pct, signedPct } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { textLinkClass } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { EmptyState } from "@/shared/ui/states";
 import { SoftBar, StatChip } from "@/shared/ui/kit";
 
@@ -94,8 +95,12 @@ export function ReadinessEstimate({
         />
       </div>
       {showParts && readiness.parts.length ? (
-        <div className="mt-4">
-          <h3 className="mb-1 text-sm font-semibold text-ink">Parts</h3>
+        <Details
+          label={LEARNER_DISCLOSURE.showParts}
+          openLabel={LEARNER_DISCLOSURE.hideParts}
+          defaultOpen={readiness.parts.some((p) => p.below_floor)}
+          className="mt-3"
+        >
           <ul className="flex flex-col divide-y divide-line">
             {readiness.parts.map((p) => (
               <li key={p.subject_kind} className="py-3">
@@ -123,13 +128,9 @@ export function ReadinessEstimate({
           <p className="mt-2 text-xs text-ink-2">
             Dark line: the {readiness.part_floor}% floor every part must reach.
           </p>
-        </div>
+        </Details>
       ) : null}
-      <details className="group mt-3 pt-1">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          <ChevronRight aria-hidden className="motion-state size-4 transition-transform group-open:rotate-90" />
-          How it&apos;s calculated
-        </summary>
+      <Details label={LEARNER_DISCLOSURE.howCalculated} openLabel={LEARNER_DISCLOSURE.hideHowCalculated} className="mt-1">
         <div className="flex max-w-[60ch] flex-col gap-2 pb-1 text-sm text-ink-2">
           <p>
             Based on {num(readiness.evidence.exams)} exams and {num(readiness.evidence.answers)} answers in your track. Recent
@@ -137,7 +138,7 @@ export function ReadinessEstimate({
           </p>
           <p>{READINESS_DISCLAIMER}</p>
         </div>
-      </details>
+      </Details>
       {footnote}
     </>
   );

@@ -22,6 +22,7 @@ import { durationShort, num, ofCount, pct } from "@/shared/lib/format";
 import { useOnline } from "@/shared/lib/connectivity";
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/ui/button";
+import { ShowMore } from "@/shared/ui/disclosure";
 import { Mark } from "@/shared/ui/mark";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
 import { Loader } from "@/shared/ui/loader";
@@ -217,8 +218,11 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
                   <StatusTag tone="success">Correct</StatusTag>
                   <StatusTag tone="warning">Missed</StatusTag>
                 </p>
-                <ul className="divide-y divide-line">
-                  {r.topics.map((t) => (
+                <ShowMore
+                  items={r.topics}
+                  initial={4}
+                  className="divide-y divide-line"
+                  render={(t) => (
                     <li key={t.topic} className="py-3.5">
                       <div className="mb-2.5 flex items-start gap-3">
                         <Tile size="sm">{t.topic.charAt(0)}</Tile>
@@ -248,8 +252,8 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
                         label={`${ofCount(t.correct, t.total)} correct`}
                       />
                     </li>
-                  ))}
-                </ul>
+                  )}
+                />
               </>
             ) : (
               <EmptyState>

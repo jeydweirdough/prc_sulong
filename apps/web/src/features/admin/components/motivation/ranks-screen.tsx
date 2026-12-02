@@ -4,7 +4,7 @@ import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { RankItem } from "@sulong/contracts";
 import { useAdminMutation, useAdminQuery } from "@/features/admin/api/admin";
-import { AdminPage, MutationFeedback, TableFrame, fieldErrors, thead } from "@/features/admin/components/common";
+import { AdminPage, MutationFeedback, TableFrame, fieldErrors, thead, wideCell } from "@/features/admin/components/common";
 import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { Button } from "@/shared/ui/button";
 import { FormError, TextInput } from "@/shared/ui/field";
@@ -79,9 +79,9 @@ function RanksForm({ items }: { items: RankItem[] }) {
           <TableCaption>Rank ladder: name and the total XP at which a learner reaches it</TableCaption>
           <TableHeader className={thead}>
             <TableRow>
-              <TableHead scope="col" className="w-12">#</TableHead>
-              <TableHead scope="col">Name</TableHead>
-              <TableHead scope="col" className="w-52">Minimum total XP</TableHead>
+              <TableHead scope="col" className={`w-12 ${wideCell}`}>#</TableHead>
+              <TableHead scope="col" className="min-w-36">Name</TableHead>
+              <TableHead scope="col" className="w-32 md:w-52">Minimum total XP</TableHead>
               <TableHead scope="col" className="w-16"><span className="sr-only">Remove</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -92,7 +92,7 @@ function RanksForm({ items }: { items: RankItem[] }) {
               const label = r.name.trim() || `rank ${i + 1}`;
               return (
                 <TableRow key={r.key}>
-                  <TableCell className="text-ink-3">{i + 1}</TableCell>
+                  <TableCell className={`text-ink-3 ${wideCell}`}>{i + 1}</TableCell>
                   <TableCell>
                     <TextInput
                       aria-label={`Rank ${i + 1} name`}

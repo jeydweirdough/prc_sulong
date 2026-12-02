@@ -5,11 +5,12 @@ import Link from "next/link";
 import { RotateCw, TimerReset } from "lucide-react";
 import type { AdminAttempt } from "@sulong/contracts";
 import { useCursorList } from "@/features/admin/api/admin";
-import { AdminPage, LoadMore, MutationFeedback, TableFrame, thead } from "@/features/admin/components/common";
+import { AdminPage, LoadMore, MutationFeedback, TableFrame, thead, PhoneMeta, wideCell } from "@/features/admin/components/common";
 import { ExtendTimeDialog } from "./extend-time-dialog";
 import { qk } from "@/shared/lib/query";
 import { countdown } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { Details } from "@/shared/ui/disclosure";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { EmptyState, ErrorState } from "@/shared/ui/states";
 import { StatusTag } from "@/shared/ui/status-tag";
@@ -100,10 +101,10 @@ export function MonitoringScreen() {
             <TableHeader className={thead}>
               <TableRow>
                 <TableHead scope="col">Learner</TableHead>
-                <TableHead scope="col">Exam</TableHead>
-                <TableHead scope="col">Mode</TableHead>
-                <TableHead scope="col" className="text-right">Answered</TableHead>
-                <TableHead scope="col">Started</TableHead>
+                <TableHead scope="col" className={wideCell}>Exam</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Mode</TableHead>
+                <TableHead scope="col" className={`text-right ${wideCell}`}>Answered</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Started</TableHead>
                 <TableHead scope="col" className="text-right">Time remaining</TableHead>
                 <TableHead scope="col"><span className="sr-only">Detail</span></TableHead>
               </TableRow>
@@ -116,14 +117,17 @@ export function MonitoringScreen() {
                   <TableRow key={a.id}>
                     <TableHead scope="row" className="font-normal text-ink">
                       <span className="block font-semibold">{a.user.display_name}</span>
-                      <span className="block text-xs text-ink-3">{a.user.email}</span>
+                      <span className="hidden text-xs text-ink-3 md:block">{a.user.email}</span>
+                      <PhoneMeta>
+                        {a.exam_title} · {a.answered} of {a.total}
+                      </PhoneMeta>
                     </TableHead>
-                    <TableCell className="min-w-48">{a.exam_title}</TableCell>
-                    <TableCell className="whitespace-nowrap">{MODE_LABEL[a.mode] ?? a.mode}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
+                    <TableCell className={`min-w-48 ${wideCell}`}>{a.exam_title}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{MODE_LABEL[a.mode] ?? a.mode}</TableCell>
+                    <TableCell className={`text-right whitespace-nowrap ${wideCell}`}>
                       {a.answered} of {a.total}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{timeFmt.format(new Date(a.started_at))}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{timeFmt.format(new Date(a.started_at))}</TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {ms == null ? (
                         <span className="text-ink-3">Untimed</span>
@@ -140,7 +144,7 @@ export function MonitoringScreen() {
                       <span className="flex items-center gap-2">
                         {ms != null && ms > 0 ? (
                           <Button variant="secondary" onClick={() => (setExtended(null), setTarget(a))} aria-label={`Extend Time for ${a.user.display_name}`}>
-                            <TimerReset aria-hidden /> Extend Time
+                            <TimerReset aria-hidden /> <span className="hidden md:inline">Extend Time</span>
                           </Button>
                         ) : null}
                         <Link href={`/admin/attempts/${a.id}`} className="link text-sm" aria-label={`Open attempt by ${a.user.display_name}`}>
@@ -158,9 +162,11 @@ export function MonitoringScreen() {
       {count ? (
         <LoadMore hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onLoad={() => list.fetchNextPage()} shown={count} noun="attempts" />
       ) : null}
-      <p className="text-xs text-ink-3">
-        Extend Time is available for live timed attempts and is audit-logged with its reason. Integrity flags are not available yet.
-      </p>
+      <Details label="About Extend Time" openLabel="Hide">
+        <p className="text-xs text-ink-3">
+          Extend Time is available for live timed attempts and is audit-logged with its reason. Integrity flags are not available yet.
+        </p>
+      </Details>
       {target ? (
         <ExtendTimeDialog
           key={target.id}

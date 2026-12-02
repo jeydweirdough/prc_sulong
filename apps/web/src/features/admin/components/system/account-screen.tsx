@@ -4,6 +4,7 @@ import { AdminPage, StatList } from "@/features/admin/components/common";
 import { useSession } from "@/features/auth/api/session";
 import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 import { ACCOUNT, ADMIN_TERMS, ROLE_LABEL } from "@/shared/content";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
 import { Section, SectionHeader } from "@/shared/ui/section";
 
 /** The signed-in admin's own account: who you are signed in as, and a password change. */
@@ -23,10 +24,9 @@ export function AccountScreen() {
           />
         </Section>
       ) : null}
-      <Section aria-labelledby="acct-password">
-        <SectionHeader id="acct-password" title={ACCOUNT.changePasswordTitle} />
+      <CollapsibleSection title={ACCOUNT.changePasswordTitle} summary="Update the password you sign in with.">
         <ChangePasswordForm idPrefix="admin-pw" />
-      </Section>
+      </CollapsibleSection>
     </AdminPage>
   );
 }

@@ -6,7 +6,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { AdminSubject, ContentStatus, SubjectBody, SubjectKind } from "@sulong/contracts";
 import { useAdminMutation, useSubjects } from "@/features/admin/api/admin";
-import { AdminPage, ConfirmDialog, ContentStatusTag, MutationFeedback, TableFrame, fieldErrors, thead } from "@/features/admin/components/common";
+import { AdminPage, ConfirmDialog, ContentStatusTag, MutationFeedback, PhoneMeta, RowMenu, TableFrame, fieldErrors, thead, wideCell } from "@/features/admin/components/common";
 import { zodFields } from "@/features/admin/components/motivation/shared";
 import { confirmLeave, useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { qk } from "@/shared/lib/query";
@@ -166,12 +166,12 @@ export function SubjectsScreen() {
             <TableHeader className={thead}>
               <TableRow>
                 <TableHead scope="col">Subject</TableHead>
-                <TableHead scope="col">Code</TableHead>
-                <TableHead scope="col">Kind</TableHead>
-                <TableHead scope="col">Applies to</TableHead>
+                <TableHead scope="col" className={wideCell}>Code</TableHead>
+                <TableHead scope="col" className={wideCell}>Kind</TableHead>
+                <TableHead scope="col" className="hidden lg:table-cell">Applies to</TableHead>
                 <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col" className="text-right">Topics</TableHead>
-                <TableHead scope="col" className="text-right">Questions</TableHead>
+                <TableHead scope="col" className={`text-right ${wideCell}`}>Topics</TableHead>
+                <TableHead scope="col" className={`text-right ${wideCell}`}>Questions</TableHead>
                 <TableHead scope="col">
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -184,22 +184,26 @@ export function SubjectsScreen() {
                     <Link href={`/admin/subjects/${s.id}`} className="link">
                       {s.name}
                     </Link>
+                    <PhoneMeta>
+                      {SUBJECT_KIND_LABEL[s.kind] ?? s.kind} · {num(s.topic_count)} topics · {num(s.question_count)} questions
+                    </PhoneMeta>
                   </TableHead>
-                  <TableCell className="font-mono text-xs">{s.code}</TableCell>
-                  <TableCell>{SUBJECT_KIND_LABEL[s.kind] ?? s.kind}</TableCell>
-                  <TableCell>{[s.applies_elementary && "Elementary", s.applies_secondary && "Secondary"].filter(Boolean).join(", ") || "–"}</TableCell>
+                  <TableCell className={`font-mono text-xs ${wideCell}`}>{s.code}</TableCell>
+                  <TableCell className={wideCell}>{SUBJECT_KIND_LABEL[s.kind] ?? s.kind}</TableCell>
+                  <TableCell className="hidden lg:table-cell">{[s.applies_elementary && "Elementary", s.applies_secondary && "Secondary"].filter(Boolean).join(", ") || "–"}</TableCell>
                   <TableCell>
                     <ContentStatusTag status={s.status} />
                   </TableCell>
-                  <TableCell className="text-right">{num(s.topic_count)}</TableCell>
-                  <TableCell className="text-right">{num(s.question_count)}</TableCell>
-                  <TableCell className="py-1.5 whitespace-nowrap">
-                    <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)}>
-                      <Pencil aria-hidden />
-                    </Button>
-                    <Button variant="ghost" size="icon" aria-label={`Delete ${s.name}`} onClick={() => (del.reset(), setDeleting(s))}>
-                      <Trash2 aria-hidden />
-                    </Button>
+                  <TableCell className={`text-right ${wideCell}`}>{num(s.topic_count)}</TableCell>
+                  <TableCell className={`text-right ${wideCell}`}>{num(s.question_count)}</TableCell>
+                  <TableCell className="py-1.5">
+                    <RowMenu
+                      name={s.name}
+                      actions={[
+                        { label: "Edit subject", icon: Pencil, onSelect: () => setEditing(s) },
+                        { label: "Delete subject", icon: Trash2, tone: "danger", separated: true, onSelect: () => (del.reset(), setDeleting(s)) },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

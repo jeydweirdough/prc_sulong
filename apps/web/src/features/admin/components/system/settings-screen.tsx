@@ -7,7 +7,8 @@ import { AdminPage, MutationFeedback, fieldErrors } from "@/features/admin/compo
 import { useUnsavedChanges } from "@/features/admin/hooks/use-unsaved-changes";
 import { Button } from "@/shared/ui/button";
 import { Field, FormError, TextArea, TextInput } from "@/shared/ui/field";
-import { Section, SectionHeader } from "@/shared/ui/section";
+import { CollapsibleSection } from "@/shared/ui/disclosure";
+import { Section } from "@/shared/ui/section";
 import { SkeletonRows } from "@/shared/ui/skeleton";
 import { ErrorState } from "@/shared/ui/states";
 import { Switch } from "@/shared/ui/switch";
@@ -90,6 +91,7 @@ function SettingsForm({ settings }: { settings: SystemSettings }) {
   const [draft, setDraft] = React.useState<Draft>(initial);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [savedCount, setSavedCount] = React.useState(0);
+  const [reveal, setReveal] = React.useState(0);
   // Keys the admin touched, including ones that do not validate yet, so Save stays available and shows the error.
   const edited = Object.keys(initial).filter((k) => JSON.stringify(draft[k]) !== JSON.stringify(initial[k]));
   const n = edited.length;
@@ -116,63 +118,73 @@ function SettingsForm({ settings }: { settings: SystemSettings }) {
         e.preventDefault();
         const r = settingsChanges(settings, draft);
         setErrors(r.errors);
-        if (Object.keys(r.errors).length || Object.keys(r.changes).length === 0) return;
+        if (Object.keys(r.errors).length) return setReveal((n) => n + 1);
+        if (Object.keys(r.changes).length === 0) return;
         setSavedCount(Object.keys(r.changes).length);
         save.mutate(r.changes);
       }}
     >
-      {Object.entries(groups).map(([group, ks]) => (
-        <Section key={group} aria-labelledby={`set-${group}`}>
-          <SectionHeader id={`set-${group}`} title={group.charAt(0).toUpperCase() + group.slice(1)} />
-          <div className="grid gap-4 md:grid-cols-2">
-            {ks.map((k) => {
-              const kind = kindOf(settings[k]);
-              const meta = KNOWN[k];
-              const id = `set-${k.replace(/[^a-z0-9]/gi, "-")}`;
-              const label = (
-                <>
-                  {meta?.label ?? k} {meta ? <code className="ml-1 text-xs font-normal text-ink-3">{k}</code> : null}
-                  {edited.includes(k) ? <span className="ml-2 text-xs font-semibold text-primary">Edited</span> : null}
-                </>
-              );
-              const error = errors[k] ?? server[k] ?? null;
-              const readOnly = READ_ONLY.has(k);
-              if (kind === "boolean") {
-                return (
-                  <div key={k} className="flex items-center justify-between gap-3">
-                    <span id={`${id}-l`} className="text-sm font-semibold">{label}</span>
-                    <span className="flex items-center gap-1">
-                      <Switch aria-labelledby={`${id}-l`} checked={draft[k] as boolean} onCheckedChange={(c) => set(k, c)} />
-                      <span aria-hidden className="text-sm text-ink-2">{draft[k] ? "On" : "Off"}</span>
-                    </span>
-                  </div>
+      {Object.entries(groups).map(([group, ks], gi) => {
+        const groupEdited = ks.filter((k) => edited.includes(k)).length;
+        const groupError = ks.some((k) => errors[k] ?? server[k]);
+        return (
+          // One group open at a time by default; a failed save remounts groups with errors open.
+          <CollapsibleSection
+            key={`${group}-${reveal}`}
+            title={group.charAt(0).toUpperCase() + group.slice(1)}
+            defaultOpen={gi === 0 || (reveal > 0 && groupError)}
+            summary={`${ks.length} ${ks.length === 1 ? "setting" : "settings"}${groupEdited ? ` · ${groupEdited} edited` : ""}`}
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              {ks.map((k) => {
+                const kind = kindOf(settings[k]);
+                const meta = KNOWN[k];
+                const id = `set-${k.replace(/[^a-z0-9]/gi, "-")}`;
+                const label = (
+                  <>
+                    {meta?.label ?? k} {meta ? <code className="ml-1 text-xs font-normal text-ink-3">{k}</code> : null}
+                    {edited.includes(k) ? <span className="ml-2 text-xs font-semibold text-primary">Edited</span> : null}
+                  </>
                 );
-              }
-              return (
-                <Field key={k} id={id} label={label} hint={readOnly ? "Read-only marker set by the sample data migration." : meta?.hint} error={error} className={kind === "json" ? "md:col-span-2" : undefined}>
-                  {(a) =>
-                    kind === "json" ? (
-                      <TextArea {...a} readOnly={readOnly} rows={4} className="font-mono text-sm" value={draft[k] as string} onChange={(e) => set(k, e.target.value)} />
-                    ) : (
-                      <TextInput
-                        {...a}
-                        type={kind === "number" ? "number" : "text"}
-                        inputMode={kind === "number" ? "decimal" : undefined}
-                        step="any"
-                        readOnly={readOnly}
-                        min={meta?.min}
-                        max={meta?.max}
-                        value={draft[k] as string}
-                        onChange={(e) => set(k, e.target.value)}
-                      />
-                    )
-                  }
-                </Field>
-              );
-            })}
-          </div>
-        </Section>
-      ))}
+                const error = errors[k] ?? server[k] ?? null;
+                const readOnly = READ_ONLY.has(k);
+                if (kind === "boolean") {
+                  return (
+                    <div key={k} className="flex items-center justify-between gap-3">
+                      <span id={`${id}-l`} className="text-sm font-semibold">{label}</span>
+                      <span className="flex items-center gap-1">
+                        <Switch aria-labelledby={`${id}-l`} checked={draft[k] as boolean} onCheckedChange={(c) => set(k, c)} />
+                        <span aria-hidden className="text-sm text-ink-2">{draft[k] ? "On" : "Off"}</span>
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <Field key={k} id={id} label={label} hint={readOnly ? "Read-only marker set by the sample data migration." : meta?.hint} error={error} className={kind === "json" ? "md:col-span-2" : undefined}>
+                    {(a) =>
+                      kind === "json" ? (
+                        <TextArea {...a} readOnly={readOnly} rows={4} className="font-mono text-sm" value={draft[k] as string} onChange={(e) => set(k, e.target.value)} />
+                      ) : (
+                        <TextInput
+                          {...a}
+                          type={kind === "number" ? "number" : "text"}
+                          inputMode={kind === "number" ? "decimal" : undefined}
+                          step="any"
+                          readOnly={readOnly}
+                          min={meta?.min}
+                          max={meta?.max}
+                          value={draft[k] as string}
+                          onChange={(e) => set(k, e.target.value)}
+                        />
+                      )
+                    }
+                  </Field>
+                );
+              })}
+            </div>
+          </CollapsibleSection>
+        );
+      })}
       {Object.keys(errors).length || Object.keys(server).length ? <FormError message="Check the highlighted settings." /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" loading={save.isPending} disabled={n === 0 && !save.isPending}>
