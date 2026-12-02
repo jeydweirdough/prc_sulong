@@ -1,6 +1,11 @@
 //! `/admin/users`: search, detail, role/status changes.
 
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+    Json, Router,
+};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -9,6 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     audit::service::{record, AuditEntry},
+    auth::{password, repo::delete_user_sessions, service as auth_service},
     error::{AppError, AppResult, ErrorBody, FieldErrors},
     http::{
         extract::{AdminUser, ClientMeta, JsonBody, Path, Query},
@@ -19,7 +25,15 @@ use crate::{
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(admin_list_users, admin_get_user, admin_patch_user),
+    paths(
+        admin_list_users,
+        admin_get_user,
+        admin_patch_user,
+        admin_set_password,
+        admin_send_password_reset,
+        admin_verify_email,
+        admin_sign_out_user
+    ),
     components(schemas(
         AdminUserDto,
         AdminUserDetail,
@@ -27,6 +41,7 @@ use crate::{
         AttemptStats,
         XpStats,
         PatchUserBody,
+        SetPasswordBody,
         ErrorBody
     ))
 )]
@@ -36,6 +51,13 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/users", get(admin_list_users))
         .route("/users/{id}", get(admin_get_user).patch(admin_patch_user))
+        .route("/users/{id}/password", post(admin_set_password))
+        .route(
+            "/users/{id}/send-password-reset",
+            post(admin_send_password_reset),
+        )
+        .route("/users/{id}/verify-email", post(admin_verify_email))
+        .route("/users/{id}/sign-out", post(admin_sign_out_user))
 }
 
 #[derive(Debug, Clone, Serialize, FromRow, ToSchema)]
@@ -88,6 +110,12 @@ pub struct PatchUserBody {
     pub role: Option<String>,
     /// `active` | `suspended`
     pub status: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SetPasswordBody {
+    /// Minimum 10 characters.
+    pub new_password: String,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -173,7 +201,11 @@ async fn admin_get_user(
     _a: AdminUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<AdminUserDetail>> {
-    let user = load_user(&state.db, id).await?;
+    Ok(Json(load_detail(&state.db, id).await?))
+}
+
+async fn load_detail(db: &sqlx::PgPool, id: Uuid) -> AppResult<AdminUserDetail> {
+    let user = load_user(db, id).await?;
     let profile: Option<AdminProfileDto> = sqlx::query_as(
         "SELECT p.level, p.specialization_id, s.name AS specialization_name, p.target_exam_date,
                 p.daily_goal_size, p.leaderboard_opt_in, p.setup_completed_at
@@ -181,7 +213,7 @@ async fn admin_get_user(
          WHERE p.user_id = $1",
     )
     .bind(id)
-    .fetch_optional(&state.db)
+    .fetch_optional(db)
     .await?;
     let attempt_stats: AttemptStats = sqlx::query_as(
         "SELECT count(*) AS total,
@@ -190,19 +222,19 @@ async fn admin_get_user(
          FROM attempts WHERE user_id = $1",
     )
     .bind(id)
-    .fetch_one(&state.db)
+    .fetch_one(db)
     .await?;
     let (xp_total,): (i64,) =
         sqlx::query_as("SELECT COALESCE(sum(amount), 0)::int8 FROM xp_ledger WHERE user_id = $1")
             .bind(id)
-            .fetch_one(&state.db)
+            .fetch_one(db)
             .await?;
-    Ok(Json(AdminUserDetail {
+    Ok(AdminUserDetail {
         user,
         profile,
         attempt_stats,
         xp: XpStats { total: xp_total },
-    }))
+    })
 }
 
 #[utoipa::path(patch, path = "/api/v1/admin/users/{id}", tag = "admin", request_body = PatchUserBody,
@@ -285,6 +317,120 @@ async fn admin_patch_user(
     .await?;
     tx.commit().await?;
     Ok(Json(after))
+}
+
+/// Set a new password for a user. All of that user's sessions are signed out.
+#[utoipa::path(post, path = "/api/v1/admin/users/{id}/password", tag = "admin", request_body = SetPasswordBody,
+    responses((status = 204), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody), (status = 422, body = ErrorBody)))]
+async fn admin_set_password(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    meta: ClientMeta,
+    Path(id): Path<Uuid>,
+    JsonBody(b): JsonBody<SetPasswordBody>,
+) -> AppResult<StatusCode> {
+    load_user(&state.db, id).await?;
+    if let Some(m) = password::validate_new_password(&b.new_password) {
+        return Err(AppError::field("new_password", m));
+    }
+    let hash = password::hash(b.new_password).await?;
+    let mut tx = state.db.begin().await?;
+    let res = sqlx::query("UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1")
+        .bind(id)
+        .bind(&hash)
+        .execute(&mut *tx)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    delete_user_sessions(&mut *tx, id).await?;
+    record(
+        &mut tx,
+        &meta,
+        AuditEntry::new(admin.0.id, "user.password_set", "user").entity(id),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Email the user the standard password-reset link.
+#[utoipa::path(post, path = "/api/v1/admin/users/{id}/send-password-reset", tag = "admin",
+    responses((status = 204), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+async fn admin_send_password_reset(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    meta: ClientMeta,
+    Path(id): Path<Uuid>,
+) -> AppResult<StatusCode> {
+    let mut tx = state.db.begin().await?;
+    let user = load_user(&mut *tx, id).await?;
+    let token = auth_service::create_reset_token(&mut *tx, id).await?;
+    record(
+        &mut tx,
+        &meta,
+        AuditEntry::new(admin.0.id, "user.password_reset_sent", "user").entity(id),
+    )
+    .await?;
+    tx.commit().await?;
+    auth_service::send_reset_email(&state, &user.email, &token);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Mark the user's email as verified (no change if it already is). Returns the user detail.
+#[utoipa::path(post, path = "/api/v1/admin/users/{id}/verify-email", tag = "admin",
+    responses((status = 200, body = AdminUserDetail), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+async fn admin_verify_email(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    meta: ClientMeta,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<AdminUserDetail>> {
+    let mut tx = state.db.begin().await?;
+    let before = load_user(&mut *tx, id).await?;
+    if !before.email_verified {
+        sqlx::query(
+            "UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        let after = load_user(&mut *tx, id).await?;
+        record(
+            &mut tx,
+            &meta,
+            AuditEntry::new(admin.0.id, "user.email_verify", "user")
+                .entity(id)
+                .before(&before)
+                .after(&after),
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(Json(load_detail(&state.db, id).await?))
+}
+
+/// Sign the user out everywhere. Allowed on yourself (you will be signed out).
+#[utoipa::path(post, path = "/api/v1/admin/users/{id}/sign-out", tag = "admin",
+    responses((status = 204), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+async fn admin_sign_out_user(
+    State(state): State<AppState>,
+    admin: AdminUser,
+    meta: ClientMeta,
+    Path(id): Path<Uuid>,
+) -> AppResult<StatusCode> {
+    let mut tx = state.db.begin().await?;
+    load_user(&mut *tx, id).await?;
+    delete_user_sessions(&mut *tx, id).await?;
+    record(
+        &mut tx,
+        &meta,
+        AuditEntry::new(admin.0.id, "user.sign_out", "user").entity(id),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

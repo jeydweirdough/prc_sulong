@@ -4,16 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { ACTIONS, REASONS } from "@/shared/content";
+import { ACCOUNT, ACTIONS, REASONS } from "@/shared/content";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Field, FormError, TextInput } from "@/shared/ui/field";
+import { PasswordInput } from "@/shared/ui/password-input";
 import { useForgotPassword, useResetPassword } from "../api/session";
 import { apiFormError, zodFieldErrors, type FieldErrors } from "./form-helpers";
 import { OfflineNote } from "./offline-note";
 import { SimpleScreen, SuccessScreen } from "./auth-screen";
 import { Resubmit, useCooldown } from "./resubmit";
-import { PASSWORD_MIN } from "./sign-up-form";
+import { PASSWORD_MIN, newPasswordField, passwordsMatch } from "./password-schema";
 
 const emailSchema = z.object({
   email: z
@@ -148,17 +149,10 @@ export function ForgotPasswordForm() {
   );
 }
 
+const resetMatch = passwordsMatch("password", "confirm");
 const resetSchema = z
-  .object({
-    password: z
-      .string()
-      .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
-    confirm: z.string(),
-  })
-  .refine((v) => v.password === v.confirm, {
-    message: "Passwords don't match.",
-    path: ["confirm"],
-  });
+  .object({ password: newPasswordField, confirm: z.string() })
+  .refine(resetMatch.check, resetMatch.params);
 
 /** Reset page reached from the emailed link (?token=). Signs out every session on success. */
 export function ResetPasswordForm() {
@@ -246,14 +240,13 @@ export function ResetPasswordForm() {
         <FormError message={formError} />
         <Field
           id="password"
-          label="New password"
-          hint={`At least ${PASSWORD_MIN} characters.`}
+          label={ACCOUNT.newPassword}
+          hint={ACCOUNT.passwordHint(PASSWORD_MIN)}
           error={errors.password}
         >
           {(p) => (
-            <TextInput
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="new-password"
               value={values.password}
               onChange={(e) =>
@@ -262,11 +255,10 @@ export function ResetPasswordForm() {
             />
           )}
         </Field>
-        <Field id="confirm" label="Confirm password" error={errors.confirm}>
+        <Field id="confirm" label={ACCOUNT.confirmPassword} error={errors.confirm}>
           {(p) => (
-            <TextInput
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="new-password"
               value={values.confirm}
               onChange={(e) =>

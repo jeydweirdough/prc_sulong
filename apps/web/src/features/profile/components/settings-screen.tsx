@@ -1,16 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { INDEPENDENCE_STATEMENT, MESSAGES, PRODUCT_NAME, REASONS, TAGLINE, TERMS } from "@/shared/content";
+import { ACCOUNT, INDEPENDENCE_STATEMENT, MESSAGES, PRODUCT_NAME, REASONS, SAVE_STATUS, TAGLINE, TERMS } from "@/shared/content";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button } from "@/shared/ui/button";
 import { FormError } from "@/shared/ui/field";
 import { PageHeader, Section, SectionHeader } from "@/shared/ui/section";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { ErrorState } from "@/shared/ui/states";
+import { ErrorState, SuccessNote } from "@/shared/ui/states";
 import { Switch } from "@/shared/ui/switch";
-import { Mark } from "@/shared/ui/mark";
 import { Content } from "@/shared/components/app-shell";
+import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 import { apiFormError, zodFieldErrors } from "@/features/auth/components/form-helpers";
 import { OfflineNote } from "@/features/auth/components/offline-note";
 import { toUpdate, useProfile, useSpecializations, useUpdateProfile } from "../api/profile";
@@ -61,7 +61,7 @@ function ThemeSetting() {
   );
 }
 
-/** B21 Settings: track change, leaderboard opt-in, theme and About (independence statement). */
+/** B21 Settings: track change, leaderboard opt-in, password, theme and About (independence statement). */
 export function SettingsScreen() {
   const online = useOnline();
   const profile = useProfile();
@@ -140,12 +140,7 @@ export function SettingsScreen() {
               <Button type="submit" variant="primary" loading={update.isPending} disabledReasonId={!online ? "settings-offline" : undefined}>
                 Save Track
               </Button>
-              {saved ? (
-                <p role="status" className="inline-flex items-center gap-1.5 font-label text-xs font-bold text-success">
-                  <Mark kind="tick" size={16} />
-                  Saved
-                </p>
-              ) : null}
+              <SuccessNote>{saved ? SAVE_STATUS.saved : null}</SuccessNote>
             </div>
           </form>
         )}
@@ -171,6 +166,11 @@ export function SettingsScreen() {
           />
           <span className="label w-8 text-ink">{p?.leaderboard_opt_in ? "On" : "Off"}</span>
         </div>
+      </Section>
+
+      <Section aria-labelledby="password-h">
+        <SectionHeader id="password-h" title={ACCOUNT.changePasswordTitle} />
+        <ChangePasswordForm idPrefix="settings-pw" />
       </Section>
 
       <Section aria-labelledby="look-h">

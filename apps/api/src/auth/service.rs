@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::{password, repo};
 use crate::{
+    audit::service::{record, AuditEntry},
     error::{AppError, AppResult, FieldErrors},
     http::extract::{ClientMeta, CurrentUser},
     mailer::OutgoingEmail,
@@ -256,22 +257,90 @@ pub async fn forgot_password(state: &AppState, meta: &ClientMeta, email: &str) -
             return Ok(());
         }
     }
+    let token = create_reset_token(&state.db, user.id).await?;
+    send_reset_email(state, &email, &token);
+    Ok(())
+}
+
+/// Store a fresh single-use password-reset token for the user and return the plain token.
+/// Shared by the public forgot-password flow and the admin "send password reset" action.
+pub async fn create_reset_token<'e>(
+    db: impl sqlx::PgExecutor<'e>,
+    user_id: Uuid,
+) -> AppResult<String> {
     let token = random_token();
     repo::insert_email_token(
-        &state.db,
-        user.id,
+        db,
+        user_id,
         "reset_password",
         &sha256_hex(&token),
         RESET_TTL_MIN,
     )
     .await?;
+    Ok(token)
+}
+
+/// Email the password-reset link for a token from `create_reset_token`.
+pub fn send_reset_email(state: &AppState, email: &str, token: &str) {
     let link = format!("{}/reset-password?token={token}", state.config.app_origin);
     state.mailer.send(OutgoingEmail {
-        to: email,
+        to: email.to_string(),
         subject: "Reset your Sulong password".into(),
         body: format!("Use this link within 1 hour to choose a new password: {link}"),
         link: Some(link),
     });
+}
+
+/// Signed-in user changes their own password. Other sessions are signed out; the current one
+/// stays valid.
+pub async fn change_password(
+    state: &AppState,
+    meta: &ClientMeta,
+    user: &CurrentUser,
+    current_password: &str,
+    new_password: &str,
+) -> AppResult<()> {
+    check_rate(state, "change-password", meta, &user.id.to_string())?;
+    let row = repo::user_by_id(&state.db, user.id)
+        .await?
+        .ok_or(AppError::Unauthenticated)?;
+    let current_ok =
+        password::verify(current_password.to_string(), Some(row.password_hash)).await?;
+    let mut errs = FieldErrors::new();
+    errs.check(
+        current_ok,
+        "current_password",
+        "That password is not correct.",
+    );
+    if let Some(m) = password::validate_new_password(new_password) {
+        errs.add("new_password", m);
+    } else if current_ok && new_password == current_password {
+        errs.add(
+            "new_password",
+            "Choose a password different from your current one.",
+        );
+    }
+    errs.finish()?;
+
+    let hash = password::hash(new_password.to_string()).await?;
+    let mut tx = state.db.begin().await?;
+    sqlx::query("UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1")
+        .bind(user.id)
+        .bind(&hash)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND id <> $2")
+        .bind(user.id)
+        .bind(user.session_id)
+        .execute(&mut *tx)
+        .await?;
+    record(
+        &mut tx,
+        meta,
+        AuditEntry::new(user.id, "user.password_change", "user").entity(user.id),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(())
 }
 

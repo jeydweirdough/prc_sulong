@@ -8,6 +8,7 @@ import { ACTIONS, ERRORS, MESSAGES, REASONS } from "@/shared/content";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button } from "@/shared/ui/button";
 import { Field, FormError, TextInput } from "@/shared/ui/field";
+import { PasswordInput } from "@/shared/ui/password-input";
 import { homeFor, useSignIn } from "../api/session";
 import {
   apiFormError,
@@ -102,9 +103,8 @@ export function SignInForm() {
         </Field>
         <Field id="password" label="Password" error={errors.password}>
           {(p) => (
-            <TextInput
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

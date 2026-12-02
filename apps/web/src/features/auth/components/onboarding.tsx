@@ -10,6 +10,8 @@ import {
   OnboardingStreakIllustration,
 } from "@/shared/illustrations";
 import { cn } from "@/shared/lib/utils";
+import { buttonVariants } from "@/shared/ui/button";
+import { Wordmark } from "@/shared/components/wordmark";
 import { ONBOARDED_KEY } from "./splash";
 
 /** Remember that this device has seen the intro, so the splash skips it next time. */
@@ -44,7 +46,8 @@ const prefersReducedMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A02 Onboarding: three swipeable slides (scroll-snap). Touch swipes natively; mouse drag,
+ * A02 Onboarding (v5): brand on top, three swipeable slides (scroll-snap) with the art on a rounded
+ * card, rounded progress dots, and the shared buttons: Skip (ghost) + Next (orange, full width). Touch swipes natively; mouse drag,
  * arrow keys, the dots and Next all move between slides. Skip or Get Started marks the intro
  * as seen and opens Welcome.
  */
@@ -135,6 +138,9 @@ export function Onboarding() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <div className="flex min-h-14 items-center justify-center px-5 pt-3">
+        <Wordmark />
+      </div>
       <div
         ref={track}
         role="region"
@@ -155,9 +161,11 @@ export function Onboarding() {
             aria-roledescription="slide"
             aria-label={`${k + 1} of ${SLIDES.length}`}
             aria-hidden={k !== i}
-            className="flex w-full shrink-0 snap-center snap-always flex-col items-center justify-center px-5 pt-12 pb-2 text-center"
+            className="flex w-full shrink-0 snap-center snap-always flex-col items-center justify-center px-6 pt-4 pb-2 text-center"
           >
-            <Art className="pointer-events-none w-full max-w-[360px]" />
+            <div className="w-full max-w-[360px] rounded-[28px] bg-surface p-4 shadow-card">
+              <Art className="pointer-events-none w-full" />
+            </div>
             <h2 className="mt-8 text-[1.625rem] leading-tight font-bold tracking-[-0.015em] text-balance">
               {title}
             </h2>
@@ -172,20 +180,8 @@ export function Onboarding() {
         Slide {i + 1} of {SLIDES.length}: {SLIDES[i].title}
       </p>
 
-      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-7">
-        {last ? (
-          <span aria-hidden className="min-w-16" />
-        ) : (
-          <button
-            type="button"
-            onClick={finish}
-            className="motion-state inline-flex min-h-11 min-w-16 items-center px-3 text-[0.9375rem] font-medium text-ink-3 hover:bg-surface-2 hover:text-ink"
-          >
-            {ACTIONS.skip}
-          </button>
-        )}
-
-        <div className="flex items-center">
+      <div className="flex flex-col gap-5 px-6 pt-4 pb-8">
+        <div className="flex items-center justify-center">
           {SLIDES.map((s, k) => (
             <button
               key={s.title}
@@ -198,9 +194,9 @@ export function Onboarding() {
               <span
                 aria-hidden
                 className={cn(
-                  "block h-2 transition-[width,background-color] duration-[var(--motion-base)] motion-reduce:transition-none",
+                  "block h-2 rounded-full transition-[width,background-color] duration-[var(--motion-base)] motion-reduce:transition-none",
                   k === i
-                    ? "w-6 bg-primary"
+                    ? "w-7 bg-cta"
                     : "w-2 bg-line-strong group-hover:bg-ink-4",
                 )}
               />
@@ -208,18 +204,31 @@ export function Onboarding() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={last ? finish : () => goTo(i + 1)}
-          aria-label={last ? undefined : ACTIONS.next}
-          className={cn(
-            "motion-state inline-flex min-h-14 min-w-14 items-center justify-center gap-2 whitespace-nowrap bg-primary font-semibold text-primary-ink shadow-[var(--elevation)] hover:bg-primary-deep [&_svg]:size-6 [&_svg]:shrink-0",
-            last && "px-5",
+        <div className="flex items-center gap-3">
+          {last ? null : (
+            <button
+              type="button"
+              onClick={finish}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "lg" }),
+                "text-ink-3",
+              )}
+            >
+              {ACTIONS.skip}
+            </button>
           )}
-        >
-          {last ? "Get Started" : null}
-          <ArrowRight aria-hidden />
-        </button>
+          <button
+            type="button"
+            onClick={last ? finish : () => goTo(i + 1)}
+            className={cn(
+              buttonVariants({ variant: "primary", size: "lg" }),
+              "flex-1",
+            )}
+          >
+            {last ? "Get Started" : ACTIONS.next}
+            <ArrowRight aria-hidden />
+          </button>
+        </div>
       </div>
     </div>
   );

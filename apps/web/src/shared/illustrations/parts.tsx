@@ -1,26 +1,33 @@
 /**
- * Building blocks for the flat Sulong illustrations: brand palette, the soft blob that sits
+ * Building blocks for the flat Sulong illustrations: brand palette (the logo's blue + sun), the soft blob that sits
  * behind each drawing, and the four-point sparkle. Illustrations are decorative (aria-hidden);
  * fixed brand hex is allowed inside them. The blob uses the token so it follows dark mode.
  */
 export const C = {
-  green: "#22c55e",
-  deep: "#15803d",
-  darker: "#116632",
-  mint: "#e7f7ed",
-  leaf: "#a7e3bc",
-  amber: "#f59e0b",
-  amberSoft: "#fde7b8",
-  grey: "#cbd3ce",
-  greyLight: "#e3e8e5",
-  ink: "#3f4a44",
+  // v5: the logo's glossy blue carries the drawings, the sun orange accents them.
+  green: "#3d8ef0", // main fill (name kept so every illustration follows)
+  deep: "#1f63d6",
+  darker: "#1546b0",
+  mint: "#e6f0fd",
+  leaf: "#b9d6fa",
+  amber: "#f3a24a",
+  amberSoft: "#fdebd9",
+  grey: "#cfd6dc",
+  greyLight: "#e7ebef",
+  ink: "#3b4650",
   white: "#ffffff",
 } as const;
 
 export type IllustrationProps = { className?: string };
 
 /** A big rounded organic blob, centred in a 320 x 240 viewBox. */
-export function Blob({ fill = "var(--primary-soft)", opacity = 1 }: { fill?: string; opacity?: number }) {
+export function Blob({
+  fill = "var(--primary-soft)",
+  opacity = 1,
+}: {
+  fill?: string;
+  opacity?: number;
+}) {
   return (
     <path
       fill={fill}
@@ -31,7 +38,17 @@ export function Blob({ fill = "var(--primary-soft)", opacity = 1 }: { fill?: str
 }
 
 /** Four-point sparkle centred on (x, y). */
-export function Sparkle({ x, y, r = 8, fill = C.amber }: { x: number; y: number; r?: number; fill?: string }) {
+export function Sparkle({
+  x,
+  y,
+  r = 8,
+  fill = C.amber,
+}: {
+  x: number;
+  y: number;
+  r?: number;
+  fill?: string;
+}) {
   const k = r * 0.22;
   return (
     <path
@@ -42,16 +59,38 @@ export function Sparkle({ x, y, r = 8, fill = C.amber }: { x: number; y: number;
 }
 
 /** Shared <svg> wrapper: decorative, scales to its box. */
-export function Svg({ className, children, viewBox = "0 0 320 240" }: IllustrationProps & { children: React.ReactNode; viewBox?: string }) {
+export function Svg({
+  className,
+  children,
+  viewBox = "0 0 320 240",
+}: IllustrationProps & { children: React.ReactNode; viewBox?: string }) {
   return (
-    <svg viewBox={viewBox} className={className} aria-hidden focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      viewBox={viewBox}
+      className={className}
+      aria-hidden
+      focusable="false"
+      xmlns="http://www.w3.org/2000/svg"
+    >
       {children}
     </svg>
   );
 }
 
 /** A filled check badge: circle with a white tick. */
-export function CheckBadge({ cx, cy, r, fill = C.green, ring }: { cx: number; cy: number; r: number; fill?: string; ring?: string }) {
+export function CheckBadge({
+  cx,
+  cy,
+  r,
+  fill = C.green,
+  ring,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  fill?: string;
+  ring?: string;
+}) {
   const s = r / 30;
   return (
     <g>

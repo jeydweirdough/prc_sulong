@@ -25,9 +25,10 @@ import {
   STATUS,
   USER_STATUS_LABEL,
 } from "@/shared/content";
+import { AccountControlsSection } from "./account-controls";
 import { UserStatusTag } from "./users-screen";
 
-/** C03 Learner Details: profile, stats, recent attempts, and a confirmed role or status change. */
+/** C03 Learner Details: profile, stats, recent attempts, a confirmed role or status change, and account controls. */
 export function UserDetailScreen({ userId }: { userId: string }) {
   const q = useAdminQuery<AdminUserDetail>(qk.admin.user(userId), `/admin/users/${userId}`);
   const d = q.data;
@@ -93,6 +94,7 @@ export function UserDetailScreen({ userId }: { userId: string }) {
             />
           </Section>
           <AccessSection user={user} />
+          <AccountControlsSection user={user} />
         </div>
       </div>
       <RecentAttempts userId={userId} />

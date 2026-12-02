@@ -3,18 +3,23 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
-import { MESSAGES, REASONS } from "@/shared/content";
+import { ACCOUNT, MESSAGES, REASONS } from "@/shared/content";
 import { useOnline } from "@/shared/lib/connectivity";
 import { Button } from "@/shared/ui/button";
 import { Field, FormError, TextInput } from "@/shared/ui/field";
+import { PasswordInput } from "@/shared/ui/password-input";
 import { useSignUp } from "../api/session";
 import { apiFormError, zodFieldErrors, type FieldErrors } from "./form-helpers";
 import { OfflineNote } from "./offline-note";
 import { TabbedAuth } from "./auth-screen";
+import { PASSWORD_MIN, newPasswordField, passwordsMatch } from "./password-schema";
 
-export const PASSWORD_MIN = 10;
+export { PASSWORD_MIN };
 
-const schema = z.object({
+const match = passwordsMatch("password", "confirm");
+
+const schema = z
+  .object({
   display_name: z
     .string()
     .trim()
@@ -25,10 +30,10 @@ const schema = z.object({
     .trim()
     .min(1, "Enter your email.")
     .email("Enter a valid email."),
-  password: z
-    .string()
-    .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
-});
+    password: newPasswordField,
+    confirm: z.string(),
+  })
+  .refine(match.check, match.params);
 
 /** A04 Sign Up. Starts a session, then A06 Email Verification. */
 export function SignUpForm() {
@@ -39,6 +44,7 @@ export function SignUpForm() {
     display_name: "",
     email: "",
     password: "",
+    confirm: "",
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -55,7 +61,9 @@ export function SignUpForm() {
       return;
     }
     setErrors({});
-    signUp.mutate(parsed.data, {
+    // The confirm field is client-only: the API body is unchanged.
+    const { confirm: _confirm, ...body } = parsed.data;
+    signUp.mutate(body, {
       onSuccess: () => router.replace("/verify-email?new=1"),
       onError: (err) => {
         const { form, fields } = apiFormError(err);
@@ -98,16 +106,25 @@ export function SignUpForm() {
         <Field
           id="password"
           label="Password"
-          hint={`At least ${PASSWORD_MIN} characters.`}
+          hint={ACCOUNT.passwordHint(PASSWORD_MIN)}
           error={errors.password}
         >
           {(p) => (
-            <TextInput
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="new-password"
               value={values.password}
               onChange={set("password")}
+            />
+          )}
+        </Field>
+        <Field id="confirm" label={ACCOUNT.confirmPassword} error={errors.confirm}>
+          {(p) => (
+            <PasswordInput
+              {...p}
+              autoComplete="new-password"
+              value={values.confirm}
+              onChange={set("confirm")}
             />
           )}
         </Field>

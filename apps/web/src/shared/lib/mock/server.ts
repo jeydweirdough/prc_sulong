@@ -422,6 +422,7 @@ function route(s: MockState, method: string, path: string, q: URLSearchParams, b
   if (is("GET", "/auth/me")) return json(200, { user: s.user });
 
   // ---- profile
+  if (is("POST", "/me/password")) return json(204);
   if (is("GET", "/me/profile")) return json(200, s.profile);
   if (is("PUT", "/me/profile")) {
     const spec = SPECIALIZATIONS.find((x) => x.id === body.specialization_id) ?? null;

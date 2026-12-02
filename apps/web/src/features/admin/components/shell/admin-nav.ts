@@ -10,6 +10,7 @@ import {
   Megaphone,
   Settings,
   Target,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +59,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin/announcements", label: ADMIN_TERMS.announcements, icon: Megaphone },
       { href: "/admin/audit-logs", label: ADMIN_TERMS.auditLogs, icon: FileClock },
       { href: "/admin/settings", label: "Settings", icon: Settings },
+      { href: "/admin/account", label: ADMIN_TERMS.account, icon: UserCog },
     ],
   },
 ];
@@ -107,6 +109,7 @@ const ROUTES: [RegExp, Crumb[]][] = [
   [/^\/admin\/announcements$/, [{ label: ADMIN_TERMS.announcements }]],
   [/^\/admin\/audit-logs$/, [{ label: ADMIN_TERMS.auditLogs }]],
   [/^\/admin\/settings$/, [{ label: ADMIN_TERMS.settings }]],
+  [/^\/admin\/account$/, [{ label: ADMIN_TERMS.account }]],
 ];
 
 export function adminCrumbs(pathname: string): Crumb[] {

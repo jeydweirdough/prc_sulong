@@ -93,9 +93,14 @@ function AccountMenu() {
   const router = useRouter();
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden text-sm text-ink-2 md:inline" title={user?.email}>
+      <Link
+        href="/admin/account"
+        title={user?.email}
+        className="hidden min-h-11 items-center px-2 text-sm text-ink-2 underline-offset-[3px] hover:text-ink hover:underline md:inline-flex"
+      >
+        <span className="sr-only">{ADMIN_TERMS.account}: </span>
         {user?.display_name}
-      </span>
+      </Link>
       <Button
         variant="ghost"
         size="md"

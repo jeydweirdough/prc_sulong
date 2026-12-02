@@ -90,6 +90,17 @@ export function useResetPassword() {
   return useMutation({ mutationFn: (body: ResetPasswordRequest) => api.post<void>("/auth/reset-password", body) });
 }
 
+/** Body for POST /me/password. Local until @sulong/contracts is regenerated. */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+/** POST /me/password → 204. The API keeps this session and signs out every other one. */
+export function useChangePassword() {
+  return useMutation({ mutationFn: (body: ChangePasswordRequest) => api.post<void>("/me/password", body) });
+}
+
 /** Where a signed-in user belongs (A01 rules). */
 export function homeFor(user: User): string {
   if (user.role === "admin") return "/admin";

@@ -248,6 +248,25 @@ export const ACTIONS = {
   continue: "Continue",
   save: "Save",
   skip: "Skip",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
+  changePassword: "Change Password",
+} as const;
+
+/** Password and account security copy (sign-up, reset, settings, admin account controls). */
+export const ACCOUNT = {
+  passwordHint: (min: number) => `At least ${min} characters.`,
+  passwordTooShort: (min: number) => `Use at least ${min} characters.`,
+  passwordsDontMatch: "Passwords don't match.",
+  enterCurrentPassword: "Enter your current password.",
+  sameAsCurrent: "Choose a password different from your current one.",
+  currentPassword: "Current password",
+  newPassword: "New password",
+  confirmPassword: "Confirm password",
+  confirmNewPassword: "Confirm new password",
+  changePasswordTitle: "Password",
+  changePasswordNote: "Changing your password signs you out on your other devices.",
+  passwordChanged: "Password changed. Other devices were signed out.",
 } as const;
 
 /** Greeting logic (content-guidelines §6). `hour` is Philippine local time. */
@@ -334,6 +353,7 @@ export const ADMIN_TERMS = {
   announcements: "Announcements",
   auditLogs: "Audit Logs",
   settings: "System Settings",
+  account: "My Account",
 } as const;
 
 export const ADMIN_GROUPS = {
@@ -372,6 +392,41 @@ export const CRITERIA_LABEL = {
 /** The PRC passing rule, shown beside passing score and part floor (C11). */
 export const PRC_RULE_NOTE = "PRC rule: 75% weighted average, no part below 50%";
 
+/** C08 Question Import: the two import methods and the "Paste text" mode copy. */
+export const IMPORT_TEXT_COPY = {
+  modesLabel: "Import method",
+  modeCsv: "Upload CSV",
+  modeText: "Paste text",
+  editorTitle: "Paste questions",
+  editorLabel: "Questions in text format",
+  editorHint: "One question per block: a settings line, then [q1] [ question ], choices like [ A: text ] with [correct_answer] after the right one, then Explanation, Hint, Tags and Source.",
+  copyPrompt: "Copy AI prompt",
+  copyPromptHint: "Paste the prompt into ChatGPT, Claude or Gemini with your document, then paste the answer here. It lists your real subject and topic codes.",
+  promptCopied: "AI prompt copied. Paste it into your AI chat with your document.",
+  promptCopiedNoCodes: "AI prompt copied, without subject and topic codes (they couldn't be loaded). Add the codes yourself.",
+  promptCopyFailed: "Couldn't copy to the clipboard. Allow clipboard access and try again.",
+  insertExample: "Insert example",
+  clear: "Clear",
+  confirmReplace: "Replace the text in the editor with the example?",
+  previewTitle: "Preview",
+  previewEmpty: "Your questions will appear here as you type.",
+  issuesTitle: "Issues",
+  issueJump: (line: number) => `Line ${line}`,
+  summary: (ready: number, issues: number) =>
+    `${ready} ${ready === 1 ? "question" : "questions"} ready · ${issues} ${issues === 1 ? "issue" : "issues"}`,
+  needsFixes: "Needs fixes",
+  ready: "Ready",
+  correct: "Correct",
+  explanation: "Explanation",
+  hint: "Hint",
+  check: "Check with server",
+  checkHint: "Sends every question for the same checks as a CSV upload. Nothing is imported until you confirm.",
+  noQuestions: "Paste at least one question first.",
+  tooMany: (max: number) => `Send at most ${max.toLocaleString("en-PH")} questions at a time. Split the text.`,
+  tooLarge: "This text is larger than 5 MB. Split it into smaller parts.",
+  draftSaved: "Your text is kept in this browser tab until you import or clear it.",
+} as const;
+
 export const ADMIN_FEEDBACK = {
   saved: "Saved.",
   created: "Created.",
@@ -381,4 +436,25 @@ export const ADMIN_FEEDBACK = {
   unsaved: "You have unsaved changes. Leave without saving?",
   forbidden: "This area is for administrators. Your account does not have access.",
   loadFailed: (what: string) => `We couldn't load ${what}.`,
+} as const;
+
+/** C03 Account controls on Learner Details (admin acting on someone else's account). */
+export const ADMIN_ACCOUNT_CONTROLS = {
+  title: "Account controls",
+  setPassword: "Set new password",
+  setPasswordNote: "They will be signed out everywhere and must use this password.",
+  setPasswordConfirm: "Set password",
+  setPasswordDone: "Password set. They were signed out everywhere.",
+  sendReset: "Send password reset email",
+  sendResetNote: (email: string) => `We'll email a reset link to ${email}.`,
+  sendResetConfirm: "Send email",
+  sendResetDone: "Reset email sent.",
+  verifyEmail: "Mark email as verified",
+  verifyEmailNote: (email: string) => `Only do this if you have confirmed ${email} belongs to this person.`,
+  verifyEmailConfirm: "Mark as verified",
+  verifyEmailDone: "Email marked as verified.",
+  signOut: "Sign out everywhere",
+  signOutNote: "Every session on every device ends. They can sign in again with their password.",
+  signOutConfirm: "Sign out everywhere",
+  signOutDone: "Signed out everywhere.",
 } as const;

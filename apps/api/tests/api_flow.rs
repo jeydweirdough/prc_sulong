@@ -1011,3 +1011,196 @@ async fn admin_reports_and_extend() {
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+/// Sign in an existing account in a fresh client (a second, independent session).
+async fn sign_in_as(app: Router, email: &str, password: &str) -> (Client, StatusCode) {
+    let mut c = Client::new(app);
+    let (_, t, _) = c.req(Method::GET, "/api/v1/auth/csrf", None).await;
+    c.csrf = Some(t["csrf_token"].as_str().unwrap().into());
+    let (s, _, _) = c
+        .req(
+            Method::POST,
+            "/api/v1/auth/sign-in",
+            Some(json!({ "email": email, "password": password })),
+        )
+        .await;
+    (c, s)
+}
+
+async fn change_pw(c: &mut Client, current: &str, new: &str) -> (StatusCode, Value, String) {
+    c.req(
+        Method::POST,
+        "/api/v1/me/password",
+        Some(json!({ "current_password": current, "new_password": new })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn change_own_password_keeps_current_session_only() {
+    let (app, _pool) = app().await;
+    let mut a = Client::new(app.clone());
+    let u = a.sign_up().await;
+    let email = u["email"].as_str().unwrap().to_string();
+    let (mut other, s) = sign_in_as(app.clone(), &email, "a-long-password").await;
+    assert_eq!(s, StatusCode::OK);
+
+    // Wrong current password.
+    let (s, v, raw) = change_pw(&mut a, "not-the-password", "brand-new-password").await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{raw}");
+    assert_eq!(
+        v["error"]["fields"]["current_password"],
+        "That password is not correct."
+    );
+
+    // Too short, and same as current.
+    let (s, v, _) = change_pw(&mut a, "a-long-password", "short").await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(v["error"]["fields"]["new_password"].is_string());
+    let (s, v, _) = change_pw(&mut a, "a-long-password", "a-long-password").await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(v["error"]["fields"]["new_password"].is_string());
+    assert!(v["error"]["fields"]["current_password"].is_null());
+
+    // Happy path.
+    let (s, _, raw) = change_pw(&mut a, "a-long-password", "brand-new-password").await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{raw}");
+
+    // Current session still works; the other one was revoked.
+    let (s, _, _) = a.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = other.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // Old password no longer signs in; the new one does.
+    let (_, s) = sign_in_as(app.clone(), &email, "a-long-password").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, s) = sign_in_as(app.clone(), &email, "brand-new-password").await;
+    assert_eq!(s, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn admin_user_account_actions() {
+    let (app, pool) = app().await;
+    let mut admin = admin_client(app.clone(), &pool).await;
+    let mut learner = Client::new(app.clone());
+    let u = learner.sign_up().await;
+    let id = u["id"].as_str().unwrap().to_string();
+    let email = u["email"].as_str().unwrap().to_string();
+    let actions = [
+        "password",
+        "send-password-reset",
+        "verify-email",
+        "sign-out",
+    ];
+    let body = json!({ "new_password": "some-long-password" });
+
+    // Learners are denied every new admin action.
+    for a in actions {
+        let path = format!("/api/v1/admin/users/{id}/{a}");
+        let (s, _, _) = learner.req(Method::POST, &path, Some(body.clone())).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{path}");
+    }
+
+    // Unknown user -> 404.
+    let missing = Uuid::now_v7();
+    for a in actions {
+        let path = format!("/api/v1/admin/users/{missing}/{a}");
+        let (s, _, _) = admin.req(Method::POST, &path, Some(body.clone())).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{path}");
+    }
+
+    // Verify email returns the admin user detail shape (same as GET), and is idempotent.
+    let verify = format!("/api/v1/admin/users/{id}/verify-email");
+    let (s, d, raw) = admin.req(Method::POST, &verify, None).await;
+    assert_eq!(s, StatusCode::OK, "{raw}");
+    assert_eq!(d["user"]["id"], id.as_str());
+    assert_eq!(d["user"]["email_verified"], true);
+    let (_, got, _) = admin
+        .req(Method::GET, &format!("/api/v1/admin/users/{id}"), None)
+        .await;
+    assert_eq!(d, got);
+    let (s, _, _) = admin.req(Method::POST, &verify, None).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // Send password reset stores a reset token.
+    let (s, _, raw) = admin
+        .req(
+            Method::POST,
+            &format!("/api/v1/admin/users/{id}/send-password-reset"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{raw}");
+    let (tokens,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM email_tokens WHERE user_id = $1::uuid AND purpose = 'reset_password'",
+    )
+    .bind(&id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(tokens, 1);
+
+    // Sign-out revokes the learner's sessions.
+    let (s, _, _) = learner.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = admin
+        .req(
+            Method::POST,
+            &format!("/api/v1/admin/users/{id}/sign-out"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _, _) = learner.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // Set password: validated; then old password fails, new one works, sessions revoked.
+    let (mut again, s) = sign_in_as(app.clone(), &email, "a-long-password").await;
+    assert_eq!(s, StatusCode::OK);
+    let set = format!("/api/v1/admin/users/{id}/password");
+    let (s, v, _) = admin
+        .req(Method::POST, &set, Some(json!({ "new_password": "short" })))
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(v["error"]["fields"]["new_password"].is_string());
+    let (s, _, raw) = admin
+        .req(
+            Method::POST,
+            &set,
+            Some(json!({ "new_password": "admin-chosen-password" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{raw}");
+    let (s, _, _) = again.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, s) = sign_in_as(app.clone(), &email, "a-long-password").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, s) = sign_in_as(app.clone(), &email, "admin-chosen-password").await;
+    assert_eq!(s, StatusCode::OK);
+
+    // Every action was audited.
+    let (audits,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM audit_logs WHERE entity_type = 'user' AND entity_id = $1
+           AND action IN ('user.email_verify', 'user.password_reset_sent', 'user.sign_out', 'user.password_set')",
+    )
+    .bind(&id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(audits, 4);
+
+    // An admin may sign themselves out.
+    let (_, me, _) = admin.req(Method::GET, "/api/v1/auth/me", None).await;
+    let admin_id = me["user"]["id"].as_str().unwrap().to_string();
+    let (s, _, _) = admin
+        .req(
+            Method::POST,
+            &format!("/api/v1/admin/users/{admin_id}/sign-out"),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _, _) = admin.req(Method::GET, "/api/v1/auth/me", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}

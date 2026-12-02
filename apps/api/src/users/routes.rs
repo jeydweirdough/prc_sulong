@@ -1,4 +1,9 @@
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+    Json, Router,
+};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use utoipa::{OpenApi, ToSchema};
@@ -6,21 +11,44 @@ use uuid::Uuid;
 
 use super::repo;
 use crate::{
+    auth::service::change_password,
     catalog::routes::{specialization_exists, IdName},
     error::{AppResult, ErrorBody, FieldErrors},
-    http::extract::{CurrentUser, JsonBody},
+    http::extract::{ClientMeta, CurrentUser, JsonBody},
     state::AppState,
 };
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(get_profile, put_profile),
-    components(schemas(ProfileDto, ProfileBody))
+    paths(get_profile, put_profile, post_password),
+    components(schemas(ProfileDto, ProfileBody, ChangePasswordBody))
 )]
 pub struct Doc;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/me/profile", get(get_profile).put(put_profile))
+    Router::new()
+        .route("/me/profile", get(get_profile).put(put_profile))
+        .route("/me/password", post(post_password))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct ChangePasswordBody {
+    pub current_password: String,
+    /// Minimum 10 characters; must differ from the current password.
+    pub new_password: String,
+}
+
+/// Change the signed-in user's password. Signs out every other session; this one stays.
+#[utoipa::path(post, path = "/api/v1/me/password", tag = "learner", request_body = ChangePasswordBody,
+    responses((status = 204), (status = 401, body = ErrorBody), (status = 422, body = ErrorBody), (status = 429, body = ErrorBody)))]
+async fn post_password(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    meta: ClientMeta,
+    JsonBody(b): JsonBody<ChangePasswordBody>,
+) -> AppResult<StatusCode> {
+    change_password(&state, &meta, &user, &b.current_password, &b.new_password).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Serialize, ToSchema)]

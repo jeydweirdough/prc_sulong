@@ -6,6 +6,7 @@ import { ACTIONS, ERRORS } from "@/shared/content";
 import { isApiError } from "@/shared/lib/api";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "./button";
+import { Mark } from "./mark";
 
 /** Explains what will appear and how to make it appear, with at most one action. */
 export function EmptyState({
@@ -74,6 +75,20 @@ export function DisabledReason({
     <p id={id} className={cn("flex items-center gap-1.5 text-xs text-ink-2", className)}>
       <Icon aria-hidden className="size-4 shrink-0" />
       {children}
+    </p>
+  );
+}
+
+/** Polite inline success confirmation next to a form's submit button (tick + short sentence). */
+export function SuccessNote({ children, className }: { children?: React.ReactNode; className?: string }) {
+  return (
+    <p role="status" className={cn("inline-flex items-center gap-1.5 font-label text-xs font-bold text-success", className)}>
+      {children ? (
+        <>
+          <Mark kind="tick" size={16} />
+          {children}
+        </>
+      ) : null}
     </p>
   );
 }

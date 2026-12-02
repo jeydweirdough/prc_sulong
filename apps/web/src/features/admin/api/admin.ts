@@ -87,6 +87,11 @@ export function useTopics(subjectId: string | null | undefined) {
   });
 }
 
+/** Every topic across subjects (the import's AI prompt lists all real codes). */
+export function useAllTopics() {
+  return useAdminQuery<AdminTopic[]>(qk.admin.topics("all"), "/admin/topics");
+}
+
 export function useCompetencies(topicId: string | null | undefined) {
   return useAdminQuery<AdminCompetency[]>(qk.admin.competencies(topicId ?? ""), `/admin/topics/${topicId}/competencies`, {
     enabled: Boolean(topicId),
