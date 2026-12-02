@@ -135,8 +135,29 @@ async fn main() {
     }
 
     devdb::ensure_local_postgres(&config.database_url);
-    let db = connect(&config).await.expect("connect to database");
-    MIGRATOR.run(&db).await.expect("run database migrations");
+    let db = match connect(&config).await {
+        Ok(db) => db,
+        Err(e) => {
+            eprintln!("cannot connect to the database: {e}");
+            let text = e.to_string();
+            if text.contains("28P01") || text.contains("password authentication failed") {
+                eprintln!(
+                    "hint: the database rejected the user or password in DATABASE_URL. Copy the URL again from the \n                     Postgres resource in Coolify (Postgres URL, internal)."
+                );
+            } else if text.contains("does not exist") {
+                eprintln!("hint: the database name at the end of DATABASE_URL does not exist; create it or fix the URL.");
+            } else {
+                eprintln!(
+                    "hint: check DATABASE_URL (host, port, user) and that Postgres is running."
+                );
+            }
+            std::process::exit(1);
+        }
+    };
+    if let Err(e) = MIGRATOR.run(&db).await {
+        eprintln!("database migrations failed: {e}");
+        std::process::exit(1);
+    }
     tracing::info!("migrations applied");
 
     if let Command::CreateAdmin { email, name } = command {

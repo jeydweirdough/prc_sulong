@@ -1,45 +1,31 @@
-# Sulong: Coolify-ready stack (Postgres + Rust API + Next.js web).
+# Sulong: Coolify-ready stack (Rust API + Next.js web). The database is a separate
+# Postgres resource in Coolify, reached through DATABASE_URL.
 #
 # Coolify: New Resource -> Docker Compose (this repo), compose file "docker-compose.yml".
 #   1. Set the domain on the "web" service (https).
-#   2. Paste the whole local .env.production file into Environment Variables.
-#   3. Deploy.
+#   2. Advanced > enable "Connect To Predefined Network", so the api can reach the
+#      Coolify Postgres resource by its hostname.
+#   3. Paste the whole local .env.production file into Environment Variables.
+#   4. Deploy.
 # Every setting comes from .env.production; the required ones stop the deploy with a clear
 # message if missing. Guide: docs/deploy/coolify.md
 #
-# Only "web" is public. The API and Postgres stay on the internal network; the browser calls
+# Only "web" is public. The API stays on the internal network; the browser calls
 # same-origin /api/* and Next.js forwards it to http://api:8080.
 # Migrations run automatically every time the API starts.
 #
 # Plain Docker:  docker compose --env-file .env.production up --build -d
 
 services:
-  postgres:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-sulong}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (see .env.production)}
-      POSTGRES_DB: ${POSTGRES_DB:-sulong}
-    volumes:
-      - sulong-pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-production}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-sulong}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sulong}
+      # One connection string for the database (the Postgres resource in Coolify).
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL (see .env.production)}
       API_BIND: 0.0.0.0:8080
       APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to your https:// domain (see .env.production)}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
@@ -90,6 +76,3 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-
-volumes:
-  sulong-pgdata:
