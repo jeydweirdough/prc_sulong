@@ -61,9 +61,12 @@ services:
         API_ORIGIN: http://api:8080
         NEXT_PUBLIC_BUILD_ID: ${SOURCE_COMMIT:-}
     restart: unless-stopped
+    # service_started (not service_healthy): a broken api must not abort the whole deploy, or
+    # its error never shows. The api keeps running and retrying, and its log (Coolify > Logs >
+    # api) prints "DATABASE ERROR / DATABASE HINT" or "configuration error" with the fix.
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     environment:
       - SERVICE_FQDN_WEB_3000
       - PORT=3000

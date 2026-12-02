@@ -135,25 +135,7 @@ async fn main() {
     }
 
     devdb::ensure_local_postgres(&config.database_url);
-    let db = match connect(&config).await {
-        Ok(db) => db,
-        Err(e) => {
-            eprintln!("cannot connect to the database: {e}");
-            let text = e.to_string();
-            if text.contains("28P01") || text.contains("password authentication failed") {
-                eprintln!(
-                    "hint: the database rejected the user or password in DATABASE_URL. Copy the URL again from the \n                     Postgres resource in Coolify (Postgres URL, internal)."
-                );
-            } else if text.contains("does not exist") {
-                eprintln!("hint: the database name at the end of DATABASE_URL does not exist; create it or fix the URL.");
-            } else {
-                eprintln!(
-                    "hint: check DATABASE_URL (host, port, user) and that Postgres is running."
-                );
-            }
-            std::process::exit(1);
-        }
-    };
+    let db = connect_with_retry(&config, matches!(command, Command::Serve)).await;
     if let Err(e) = MIGRATOR.run(&db).await {
         eprintln!("database migrations failed: {e}");
         std::process::exit(1);
@@ -213,6 +195,56 @@ async fn main() {
     .with_graceful_shutdown(shutdown_signal())
     .await
     .expect("server error");
+}
+
+/// Plain-language hint for a failed database connection.
+fn db_hint(err: &str) -> &'static str {
+    if err.contains("28P01") || err.contains("password authentication failed") {
+        "the database rejected the user or password in DATABASE_URL. Copy the internal Postgres URL again from the Postgres resource in Coolify."
+    } else if err.contains("does not exist") {
+        "the database name at the end of DATABASE_URL does not exist. Create it (psql -U postgres -c \"CREATE DATABASE sulong;\") or fix the URL."
+    } else if err.contains("failed to lookup address")
+        || err.contains("Name or service not known")
+        || err.contains("No such host")
+    {
+        "the database host in DATABASE_URL cannot be found. In Coolify turn on Advanced > Connect To Predefined Network, and check the host name."
+    } else if err.contains("Connection refused")
+        || err.contains("timed out")
+        || err.contains("pool timed out")
+    {
+        "nothing answered at the host/port in DATABASE_URL. Check that the Postgres resource is running and the port is 5432."
+    } else {
+        "check DATABASE_URL (host, port, user, password, database name) and that Postgres is running."
+    }
+}
+
+/// Connect to Postgres. The server keeps retrying (with the reason in the log every time) so the
+/// container stays up, its logs stay readable in Coolify, and it recovers by itself once the
+/// database is fixed. One-off commands fail immediately instead.
+async fn connect_with_retry(config: &Config, keep_trying: bool) -> sqlx::PgPool {
+    let mut attempt: u32 = 0;
+    loop {
+        attempt += 1;
+        match connect(config).await {
+            Ok(db) => {
+                if attempt > 1 {
+                    tracing::info!(attempt, "connected to the database");
+                }
+                return db;
+            }
+            Err(e) => {
+                let text = e.to_string();
+                eprintln!("DATABASE ERROR (attempt {attempt}): cannot connect: {text}");
+                eprintln!("DATABASE HINT: {}", db_hint(&text));
+                if !keep_trying {
+                    std::process::exit(1);
+                }
+                let wait = std::time::Duration::from_secs(u64::from(attempt.min(6)) * 5);
+                eprintln!("retrying in {}s ...", wait.as_secs());
+                tokio::time::sleep(wait).await;
+            }
+        }
+    }
 }
 
 /// Ctrl+C locally; SIGTERM from Docker/Coolify on redeploy or stop, so in-flight requests finish.
